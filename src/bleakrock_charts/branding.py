@@ -12,7 +12,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 
 AUTHOR = "Tim Morgan"
 AUTHOR_URL = "https://tim.codes/"
-ATLAS = "https://riscfuture.github.io/bleakrock-charts/"
+ATLAS = "https://rmagid1010.github.io/bleakrock-charts/"
 
 
 def copyright_line(edition):

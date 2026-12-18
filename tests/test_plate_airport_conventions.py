@@ -404,7 +404,7 @@ def test_index_and_airport_sheets_keep_a_quarter_inch_margin(synthetic_book, tmp
 
 
 def test_every_plate_credits_the_author_and_links_to_updates(synthetic_book):
-    url = "https://riscfuture.github.io/bleakrock-charts/"
+    url = "https://rmagid1010.github.io/bleakrock-charts/"
     assert synthetic_book.metadata["author"] == "Tim Morgan"
     for page in synthetic_book:
         assert "© 2026 Tim Morgan" in page.get_text()

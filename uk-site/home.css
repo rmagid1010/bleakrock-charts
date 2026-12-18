@@ -1,0 +1,39 @@
+.hero {
+  position: relative; color: #fff;
+  background: linear-gradient(100deg, rgba(19, 30, 77, .96) 0%, rgba(29, 45, 110, .88) 45%, rgba(29, 45, 110, .45) 100%), url("hero.jpg") center / cover, var(--navy);
+}
+.hero-inner { max-width: 1100px; margin: 0 auto; padding: 3.5rem 1.25rem 2.5rem; }
+.kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .78em; color: var(--amber); margin: 0 0 .75rem; font-weight: 700; }
+.hero h1 { color: #fff; font-size: clamp(1.8rem, 4vw, 2.8rem); margin: 0 0 1rem; max-width: 18em; }
+.intro { font-size: 1.1em; max-width: 40em; color: #e6e9f5; }
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 2rem 0 1.5rem; max-width: 760px; }
+.big-button {
+  display: flex; flex-direction: column; gap: .3rem; text-decoration: none;
+  padding: 1.25rem 1.4rem; border-radius: 10px; color: #fff;
+  border: 2px solid rgba(255, 255, 255, .25); transition: transform .12s, border-color .12s;
+}
+.big-button:hover { transform: translateY(-2px); border-color: #fff; color: #fff; }
+.big-button .label { font-size: 1.35em; font-weight: 800; }
+.big-button .label::after { content: " →"; }
+.big-button .sub { font-size: .92em; opacity: .9; }
+.big-button.planner { background: var(--magenta); }
+.big-button.aip { background: var(--blue); }
+.status { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; }
+.status .chip { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .25); }
+
+.guide { max-width: 1100px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+.guide section { padding: 1.5rem 0; border-bottom: 1px solid var(--rule); }
+.guide h2 { font-size: 1.35rem; margin: 0 0 .75rem; }
+.guide .note { color: var(--muted); font-size: .92em; border-left: 4px solid var(--amber); padding-left: .75rem; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2.5rem; }
+.cols ol, .cols ul { padding-left: 1.2rem; }
+.cols li { margin-bottom: .45rem; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+.chart-card { display: flex; gap: 1rem; align-items: flex-start; text-decoration: none; color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: .75rem; }
+.chart-card:hover { border-color: var(--navy); color: var(--ink); }
+.chart-card img { width: 120px; border: 1px solid var(--rule); }
+.chart-card b { display: block; color: var(--navy); }
+.conventions { border-collapse: collapse; width: 100%; }
+.conventions th { text-align: left; width: 9rem; vertical-align: top; color: var(--navy); padding: .45rem .75rem .45rem 0; }
+.conventions td { padding: .45rem 0; border-bottom: 1px solid var(--rule); }
+.foot { text-align: center; padding: 1.5rem; color: var(--muted); font-size: .85em; background: var(--wash); }

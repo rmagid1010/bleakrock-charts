@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight planner – Bleakrock</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="plan.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../"><img src="../icon.svg" alt=""> Bleakrock</a>
+  <span class="tool-title">Flight planner</span>
+  <div class="search">
+    <input id="search" type="search" placeholder="Add aerodrome, VRP, navaid or point…" autocomplete="off" aria-label="Add a waypoint">
+    <ul id="suggest" role="listbox" hidden></ul>
+  </div>
+  <nav>
+    <a href="../aip/">AIP</a>
+  </nav>
+</header>
+
+<div class="app">
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div class="map-tools">
+      <div class="seg" role="group" aria-label="Chart">
+        <button data-layer="vfr" class="on">VFR 1:250 000</button>
+        <button data-layer="ifr">ENR 6</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="click-add" checked> <span class="long">Click chart to add point</span><span class="short">Tap to add</span></label>
+    </div>
+    <div id="preview-banner" class="banner" hidden>PREVIEW charts rendered from atlas data · for simulation only</div>
+  </div>
+
+  <aside class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="route" class="on">Route</button>
+      <button role="tab" data-tab="setup">Aircraft &amp; wind</button>
+      <button role="tab" data-tab="plog">PLOG</button>
+      <button role="tab" data-tab="brief">Brief</button>
+    </div>
+
+    <section data-pane="route" class="pane on">
+      <div class="route-head">
+        <input id="route-name" placeholder="Route name" aria-label="Route name">
+        <div class="row-buttons">
+          <button class="button small ghost" id="reverse">Reverse</button>
+          <button class="button small ghost" id="clear">Clear</button>
+          <button class="button small ghost" id="share">Share</button>
+        </div>
+      </div>
+      <ol id="waypoints"></ol>
+      <p class="empty" id="empty">Search above, click a chart symbol, or click the chart to start a route.</p>
+      <div id="totals" class="totals"></div>
+      <details class="saved">
+        <summary>Saved routes</summary>
+        <div class="row-buttons"><button class="button small" id="save">Save this route</button></div>
+        <ul id="saved-list"></ul>
+      </details>
+    </section>
+
+    <section data-pane="setup" class="pane">
+      <h3>Aircraft</h3>
+      <div class="grid2">
+        <label>Name / reg <input id="ac-name" value="G-BLRK"></label>
+        <label>Type <input id="ac-type" value="Light single"></label>
+        <label>TAS (kt) <input id="ac-tas" type="number" min="30" max="300" value="90"></label>
+        <label>Fuel burn (L/h) <input id="ac-burn" type="number" min="1" step="0.5" value="25"></label>
+        <label>Climb (ft/min) <input id="ac-climb" type="number" min="100" step="50" value="500"></label>
+        <label>Usable fuel (L) <input id="ac-fuel" type="number" min="0" step="1" value="120"></label>
+      </div>
+      <h3>Weather</h3>
+      <div class="grid2">
+        <label>Wind from (°G) <input id="wind-dir" type="number" min="0" max="360" value="270"></label>
+        <label>Wind speed (kt) <input id="wind-kt" type="number" min="0" max="150" value="15"></label>
+        <label>Regional QNH (hPa) <input id="qnh" type="number" min="900" max="1080" value="1013"></label>
+        <label>Default altitude (ft) <input id="def-alt" type="number" min="500" step="100" value="2500"></label>
+      </div>
+      <h3>Fuel policy</h3>
+      <div class="grid2">
+        <label>Taxi (L) <input id="fuel-taxi" type="number" min="0" value="3"></label>
+        <label>Contingency (%) <input id="fuel-cont" type="number" min="0" max="50" value="10"></label>
+        <label>Reserve (min) <input id="fuel-res" type="number" min="0" value="45"></label>
+        <label>Departure (game time) <input id="dep-time" type="time" value="09:00"></label>
+      </div>
+      <p class="hint">Bearings are degrees grid, the simulator compass. Variation is 0°, so heading is the same as magnetic heading. Wind is applied to every leg.</p>
+    </section>
+
+    <section data-pane="plog" class="pane">
+      <div class="row-buttons"><button class="button small" id="print">Print PLOG</button></div>
+      <div id="plog"></div>
+    </section>
+
+    <section data-pane="brief" class="pane">
+      <div id="brief"></div>
+    </section>
+  </aside>
+</div>
+
+<div class="profile no-print">
+  <div class="profile-head"><b>Vertical profile</b> <span id="profile-note"></span></div>
+  <canvas id="profile" height="150"></canvas>
+</div>
+
+<div id="print-sheet" class="print-only"></div>
+<script src="vendor/leaflet.js"></script>
+<script src="plan.js"></script>
+</body>
+</html>

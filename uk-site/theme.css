@@ -1,0 +1,54 @@
+/* Bleakrock UK – shared look: chart navy, VFR magenta, airspace blue. */
+:root {
+  --navy: #1d2d6e;
+  --navy-deep: #131e4d;
+  --blue: #1f4e9c;
+  --sky: #d5eaf7;
+  --magenta: #c0187a;
+  --amber: #f2b705;
+  --ink: #1b1f2a;
+  --muted: #5b6375;
+  --rule: #d6dae3;
+  --paper: #ffffff;
+  --wash: #f3f5f9;
+  --radius: 6px;
+  --font: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 15px/1.5 var(--font); color: var(--ink); background: var(--paper); }
+a { color: var(--blue); }
+a:hover { color: var(--magenta); }
+code { font-family: var(--mono); font-size: .92em; background: var(--wash); padding: 0 .25em; border-radius: 3px; }
+h1, h2, h3 { line-height: 1.2; color: var(--navy); }
+
+.button {
+  display: inline-flex; align-items: center; gap: .5em;
+  padding: .55em 1em; border-radius: var(--radius);
+  background: var(--navy); color: #fff; text-decoration: none;
+  font-weight: 600; border: 1px solid var(--navy); cursor: pointer; font: inherit; font-weight: 600;
+}
+.button:hover { background: var(--magenta); border-color: var(--magenta); color: #fff; }
+.button.ghost { background: transparent; color: var(--navy); }
+.button.ghost:hover { background: var(--navy); color: #fff; }
+.button.small { padding: .15em .6em; font-size: .85em; }
+.button:disabled { opacity: .45; cursor: default; }
+
+.topbar {
+  display: flex; align-items: center; gap: 1rem;
+  background: var(--navy); color: #fff; padding: .5rem 1rem;
+}
+.topbar a { color: #fff; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; gap: .5rem; font-weight: 700; letter-spacing: .02em; color: #fff; text-decoration: none; }
+.brand img { width: 28px; height: 28px; border-radius: 6px; background: #fff; }
+.topbar nav { margin-left: auto; display: flex; gap: 1.25rem; font-size: .95em; }
+.topbar nav a:hover { color: var(--amber); }
+
+.chip { display: inline-block; padding: .05em .55em; border-radius: 999px; font-size: .8em; font-weight: 600; background: var(--wash); color: var(--navy); border: 1px solid var(--rule); }
+.chip.warn { background: #fff4cc; border-color: #f2d16b; color: #6a4b00; }
+
+@media print {
+  .topbar, .no-print { display: none !important; }
+}

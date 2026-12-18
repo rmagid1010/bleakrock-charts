@@ -282,7 +282,7 @@ def main():
     parser.add_argument("--edition")
     parser.add_argument("--game-build")
     parser.add_argument("--output", type=Path, default=ROOT / "_site")
-    parser.add_argument("--repository", default="RISCfuture/bleakrock-charts")
+    parser.add_argument("--repository", default="rmagid1010/bleakrock-charts")
     args = parser.parse_args()
     try:
         index = read_index(args.features)

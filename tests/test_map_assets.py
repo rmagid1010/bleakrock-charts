@@ -42,7 +42,7 @@ class AtlasAssetsTests(unittest.TestCase):
                     {
                         "kind": pymupdf.LINK_URI,
                         "from": pymupdf.Rect(10, 150, 110, 160),
-                        "uri": "https://riscfuture.github.io/bleakrock-charts/",
+                        "uri": "https://rmagid1010.github.io/bleakrock-charts/",
                     }
                 )
             book.set_toc(
@@ -121,7 +121,7 @@ class AtlasAssetsTests(unittest.TestCase):
                 self.assertEqual(extracted.metadata["subject"], "Chart updates")
                 self.assertEqual(
                     extracted[0].get_links()[0]["uri"],
-                    "https://riscfuture.github.io/bleakrock-charts/",
+                    "https://rmagid1010.github.io/bleakrock-charts/",
                 )
             with Image.open(self.output / plate["image"]) as image:
                 self.assertEqual(image.size, (240, 360))

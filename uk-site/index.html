@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bleakrock – UK-style charts, flight planning and AIP for Deadstick</title>
+<meta name="description" content="UK CAA and NATS style VFR and ENR 6 charts, a flight planner with PLOG, and an AIP for the island of Bleakrock in Deadstick – Bush Pilot Simulator.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./"><img src="icon.svg" alt=""> Bleakrock Flight Information</a>
+  <nav>
+    <a href="plan/">Planner</a>
+    <a href="aip/">AIP</a>
+    <a href="#charts">Charts</a>
+    <a href="https://github.com/{{repository}}">GitHub</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <p class="kicker">Deadstick – Bush Pilot Simulator · Bleakrock FIR</p>
+    <h1>UK-style charts, flight planning and an AIP for Bleakrock</h1>
+    <p class="intro">Plan a VFR or IFR flight across Bleakrock with charts drawn to UK CAA and NATS conventions. Build a route on the 1:250 000 chart, print a PLOG, then brief your departure and arrival from the aerodrome pages of the AIP.</p>
+    <div class="actions">
+      <a class="big-button planner" href="plan/">
+        <span class="label">Flight planning</span>
+        <span class="sub">Route on the chart, PLOG, vertical profile and airspace brief</span>
+      </a>
+      <a class="big-button aip" href="aip/">
+        <span class="label">Bleakrock AIP</span>
+        <span class="sub">GEN, ENR and AD 2 aerodrome pages, with the UK-style charts</span>
+      </a>
+    </div>
+    <p class="status">
+      <span class="chip">Edition {{edition}}</span>
+      <span class="chip">Effective {{effective}}</span>
+      <span class="chip">Game build {{game_build}}</span>
+      <span class="chip">Charts: {{charts}}</span>
+    </p>
+  </div>
+</section>
+
+<main class="guide">
+  <section>
+    <h2>What is this?</h2>
+    <p>Bleakrock is the island in the <i>Deadstick</i> demo. The <a href="https://github.com/{{upstream}}">original Bleakrock charts project</a> extracts its terrain, aerodromes and radio aids from the game and designs airways and instrument procedures for it, drawn in the US FAA style. This site republishes the same island in the style a UK pilot would recognise. It has a CAA-style 1:250 000 VFR chart, a NATS-style ENR 6 lower routes chart, a flight planner with a printable pilot's log (PLOG), and an Aeronautical Information Publication laid out like the UK AIP.</p>
+    <p class="note">For simulation use only. Not for real-world navigation. Not affiliated with or endorsed by the UK Civil Aviation Authority, NATS or the game's developer.</p>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>Using the flight planner</h2>
+      <ol>
+        <li><b>Start a route.</b> Type an aerodrome, VRP or navaid in the search box (for example <code>MTN</code> or <code>Three Corners</code>), or click a symbol on the chart and choose <i>Add to route</i>.</li>
+        <li><b>Shape it.</b> Click empty chart to add a turning point. Drag a waypoint to move it, or drag the middle of a leg to insert one. Nearby symbols snap into place.</li>
+        <li><b>Set the aircraft and weather.</b> Enter TAS, fuel burn, the wind at your cruising level and a cruising altitude for each leg.</li>
+        <li><b>Read the PLOG.</b> Each leg gives track, heading, groundspeed, distance, time, fuel, a safety altitude, and the frequency and VOR radial/DME to check against. The brief lists the CTRs, CTAs, ATZs and airways you cross.</li>
+        <li><b>Print or share.</b> <i>Print PLOG</i> gives an A4 log with blank ATA columns. <i>Share</i> copies a link that rebuilds the route.</li>
+      </ol>
+      <p><a class="button" href="plan/">Open the planner</a></p>
+    </div>
+    <div>
+      <h2>Reading the AIP</h2>
+      <ul>
+        <li><b>GEN</b>: units, abbreviations, the chart list and communication services. Bleakrock uses grid north, feet, metres for runways and visibility, and a transition altitude of 18000 ft.</li>
+        <li><b>ENR</b>: altimeter setting, the CTAs and CTRs (ENR 2.1), every lower ATS route with tracks, distances and MEAs (ENR 3.1), radio navigation aids (ENR 4.1), significant points and VRPs (ENR 4.4), and the ENR 6 chart.</li>
+        <li><b>AD</b>: one AD 2 entry per aerodrome, with location, runways and declared distances, lighting, the ATZ or CTR, A/G frequency, navaids, VRPs, MSAs and an aerodrome sketch.</li>
+      </ul>
+      <p><a class="button" href="aip/">Open the AIP</a></p>
+    </div>
+  </section>
+
+  <section id="charts">
+    <h2>Charts</h2>
+    <div class="charts">
+      <a class="chart-card" href="aip/charts/Bleakrock-VFR-Sectional.pdf"><img src="aip/charts/vfr-thumb.png" alt=""><span><b>ICAO 1:250 000 VFR chart</b> Controlled airspace bands, ATZs, VRPs, A/G frequencies and maximum elevation figures.</span></a>
+      <a class="chart-card" href="aip/charts/Bleakrock-IFR-Enroute.pdf"><img src="aip/charts/enr6-thumb.png" alt=""><span><b>ENR 6 Lower ATS Routes</b> W, A, B, G and R routes, minimum levels, significant points and area minimum altitudes.</span></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>UK conventions in brief</h2>
+    <table class="conventions">
+      <tr><th>Frequencies</th><td>Navaids to two decimals (<code>114.50</code>), communications to three (<code>A/G 122.800</code>), NDBs in kHz. DME channels as <code>CH92X</code>.</td></tr>
+      <tr><th>Levels</th><td>Altitudes in feet AMSL on QNH up to the 18000 ft transition altitude, flight levels above. Class C from FL195.</td></tr>
+      <tr><th>Airspace</th><td>Class E CTRs (SFC–FL195) and CTAs (700 ft AGL–FL195) with blue bands. Airways are Class E from 1200 ft AGL. ATZs are 2 NM (2.5 NM for runways over 1850 m), SFC–2000 ft AAL.</td></tr>
+      <tr><th>VRPs</th><td>A cross within a circle, linked to the name in a blue box. The five-letter code goes in the planner.</td></tr>
+      <tr><th>Units</th><td>Runways, declared distances and visibility in metres; distances in NM; bearings in degrees grid (variation 0°).</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Where the data comes from</h2>
+    <p>A scheduled job checks the upstream project for new chart data (aerodromes, runways, radio aids, airways, VRPs and terrain). When it changes, the job copies it in, renames the airways to UK designators, runs the tests and rebuilds this site. The charts, PLOG data and every AIP page are regenerated in UK style each time. This edition uses upstream edition {{upstream_edition}} (commit <code>{{upstream_commit}}</code>).</p>
+    <p>The charts on this site are re-rendered from the published atlas data, so the terrain is the atlas's 64 m grid and settlements and scenery landmarks are omitted. Full-detail charts and the AD 2 terminal book need a game install. See the <a href="https://github.com/{{repository}}#generate-the-charts">README</a>.</p>
+  </section>
+
+  <section>
+    <h2>Credits</h2>
+    <p>Original charts, game extraction and procedure design: <a href="https://github.com/{{upstream}}">Bleakrock charts</a> by Tim Morgan. UK restyle, planner and AIP: <a href="https://github.com/{{repository}}">{{repository}}</a>. Map display uses <a href="https://leafletjs.com/">Leaflet</a>.</p>
+  </section>
+</main>
+<footer class="foot">Simulation use only · Bleakrock FIR · Game build {{game_build}}</footer>
+</body>
+</html>

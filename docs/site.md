@@ -1,5 +1,7 @@
 # Interactive chart map
 
+> **Not published from this repository.** This guide describes the original interactive atlas in `site/map`, which the [upstream project](https://github.com/RISCfuture/bleakrock-charts) publishes at riscfuture.github.io. This fork publishes a UK-style site instead (landing page, flight planner and AIP): see [the UK site guide](uk-site.md). The links below go to the upstream atlas.
+
 The [Bleakrock map](https://riscfuture.github.io/bleakrock-charts/) displays the VFR sectional and IFR low enroute sheet in the same game-grid coordinate system. Pan or zoom, then switch charts to compare the same location. Select a plotted airfield and use its name and identifier to switch between the airport and any colocated NDB or VOR/DME. **Copy link** and **Add to route** use the selected facility.
 
 Airport cards have four tabs. **Info** lists field data, runways and remarks. **Weather** uses an imported save. **Nearby** lists reporting points and published minimum sector altitudes. Under **Plates**, select a chart number or title to open its viewer. Only airports with published procedures have plates.

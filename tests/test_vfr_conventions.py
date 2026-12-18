@@ -440,7 +440,7 @@ def test_margin_title_block_prints_the_edition_line(kind):
     assert "REV 1.4.0  EFF 15 DEC 26  BUILD 27120041" in text
     assert printed_editions(text) == [edition]
     assert "© 2026 Tim Morgan" in text
-    updates = "https://riscfuture.github.io/bleakrock-charts/"
+    updates = "https://rmagid1010.github.io/bleakrock-charts/"
     assert updates in text
     links = {link["uri"]: link["from"] for link in page.get_links()}
     assert set(links) == {"https://tim.codes/", updates}

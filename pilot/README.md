@@ -2,7 +2,7 @@
 
 For *Deadstick – Bush Pilot Simulator Demo*, Steam build **27120041**. Use the VFR chart to find a pass or recognise an aerodrome, the ENR 6 lower ATS routes chart to plan a radio route, and the terminal book to brief a departure or approach. These independent, simulation-only charts follow UK CAA and NATS conventions: an ICAO 1:250 000 VFR chart, an ENR 6 en-route chart and UK AIP AD 2 aerodrome, SID and instrument approach charts. Each sheet and plate prints its revision, effective date and game build, `REV 1.6.1  EFF 15 DEC 26  BUILD 27120041`. The effective date is the UTC date of publication.
 
-© 2026 [Tim Morgan](https://tim.codes/) · [Chart updates and interactive atlas](https://riscfuture.github.io/bleakrock-charts/)
+© 2026 [Tim Morgan](https://tim.codes/) · [Chart updates, flight planner and AIP](https://rmagid1010.github.io/bleakrock-charts/)
 
 | Open | What to look for |
 |---|---|
@@ -12,7 +12,7 @@ For *Deadstick – Bush Pilot Simulator Demo*, Steam build **27120041**. Use the
 
 **North and units.** Use the simulator compass. All charted courses use grid north, with X east and Z north. Distances are nautical miles (NM), altitude and elevation are feet above the game’s sea level (AMSL), airspace limits marked AGL are above local ground, and visibility is in metres. The transition altitude is 18000 ft; levels above it are flight levels (FL190). Navaid frequencies are printed to two decimals (114.50) and communications frequencies to three (122.800). Print the two en-route sheets at actual size for 1:250 000, or use their graphic scales at any zoom.
 
-**Aerodrome remarks.** Select a runway aerodrome on the [interactive map](https://riscfuture.github.io/bleakrock-charts/) to read its remarks. Airports with nothing to report show none. The remarks combine in-game descriptions with surveyed facilities, windsocks and hazards. Wildlife reports come from the game text. Their occurrence in the simulation is unconfirmed. “Thld” means runway threshold.
+**Aerodrome remarks.** Open a runway aerodrome's entry in the [AIP](https://rmagid1010.github.io/bleakrock-charts/aip/ad-1-3.html) and read AD 2.20 for its remarks. Airports with nothing to report show none. The remarks combine in-game descriptions with surveyed facilities, windsocks and hazards. Wildlife reports come from the game text. Their occurrence in the simulation is unconfirmed. “Thld” means runway threshold.
 
 ## Reading the enroute sheets
 
@@ -30,7 +30,7 @@ VOR route terrain checks use 2 NM primary and 3 NM total half-widths, widened wi
 
 A **blue cross in a circle** marks a visual reporting point (VRP), as on CAA charts. A line links it to a blue box with the name you would say over the radio. The five-letter code below the name is what you enter in the planner. At an aerodrome VRP, the box surrounds the aerodrome name. Crowe keeps its aerodrome code, `APT:CW`.
 
-For example, flying north from Morton toward Boyce, look for the village of [Three Corners](https://riscfuture.github.io/bleakrock-charts/vp/vptcr/) 3 NM ahead. From there, Boyce is another 5.1 NM on a grid course of 020°. The same flag serves traffic at both fields.
+For example, flying north from Morton toward Boyce, look for the village of [Three Corners](https://rmagid1010.github.io/bleakrock-charts/aip/enr-4-4.html) 3 NM ahead. From there, Boyce is another 5.1 NM on a grid course of 020°. The same flag serves traffic at both fields.
 
 **Bearings below are from the airport to the point**, clockwise from grid north. Distances are in NM. A point can serve several airports. Each assignment lies within 10 NM. The table covers all 12 fields with assignments.
 
@@ -49,9 +49,9 @@ For example, flying north from Morton toward Boyce, look for the village of [Thr
 | Sparks (SPK) | 326° · 3.7 NM · Sparks Bend `VPSBD` |
 | Tinman (TM) | 119° · 4.7 NM · Beggs Light `VPBGL`<br>351° · 3.2 NM · Shoulder Ranch `VPSHR` |
 
-**Planning a flight.** In the [atlas](https://riscfuture.github.io/bleakrock-charts/), select a VRP, label or aerodrome to see the associated points and fields. Use **Find** to search by name or code. Choose **Add to route** or enter `APT:MTN VPTCR APT:BC VPLNF` in **FPL**. [Open this 12.9 NM example](https://riscfuture.github.io/bleakrock-charts/vfr/?route=APT:MTN+VPTCR+APT:BC+VPLNF&fpl=navlog) to see the leg courses and distances. The VRPs appear on the VFR chart. The route and navlog work on either layer.
+**Planning a flight.** In the [flight planner](https://rmagid1010.github.io/bleakrock-charts/plan/), search for a VRP, aerodrome or navaid by name or code, or click its symbol on the chart and choose **Add to route**. [Open the 12.9 NM example Morton – Three Corners – Boyce – Littleneck Fishery](https://rmagid1010.github.io/bleakrock-charts/plan/#r=APT%3AMTN%3BVRP%3AVPTCR%3BAPT%3ABC%3BVRP%3AVPLNF) to see the PLOG with leg tracks, headings, times and fuel. The VRPs appear on the VFR chart; the route works on either chart.
 
-**Using the landmarks.** You can report abeam a feature. For Skylark Hill, use the lower ground west of the 2823 ft summit. At Sharktooth Light, identify the light from the seaward side. Sharktooth Light and Sparks Bend rely on the water outlines in the coarse game map. Check terrain and visibility yourself. A direct line in the planner joins the coordinates and gives no assurance of terrain clearance. The OROCA in the navlog (the area minimum altitude, AMA, on the ENR 6 chart) covers whole grid cells and can be much higher than the terrain along your line.
+**Using the landmarks.** You can report abeam a feature. For Skylark Hill, use the lower ground west of the 2823 ft summit. At Sharktooth Light, identify the light from the seaward side. Sharktooth Light and Sparks Bend rely on the water outlines in the coarse game map. Check terrain and visibility yourself. A direct line in the planner joins the coordinates and gives no assurance of terrain clearance. The PLOG safety altitude covers 5 NM either side of each leg, and the AMA on the ENR 6 chart covers whole grid squares. Either can be much higher than the terrain directly under your line.
 
 The chart team selected permanent landmarks, assigned the VP codes and named the lights, lookout, hill and river bend. The other names come from the game. We considered paved fields and those with at least 800 m of runway. Quick had no clear candidate within the available terrain coverage. Shorter unpaved strips remain available as airports in the planner.
 
