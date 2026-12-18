@@ -30,10 +30,8 @@ def test_sectional_inks_against_terrain_water_and_shore():
             night.VFR[key]
             for key in (
                 "252421",
-                "076390",
-                "86395e",
-                "1f4e9c",
-                "5a6f9c",
+                "2b3a8f",
+                "a3195b",
                 "337ca4",
                 "3986a7",
                 "55524a",

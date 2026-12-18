@@ -23,7 +23,9 @@ def test_published_grid_registration_and_palette():
     header = json.loads(header)
     assert header["v"] == 1
     assert header["build"] == str(build_site.read_index()["game_build"])
-    assert [tuple(band) for band in header["tints"]] == list(TINTS)
+    # The profile is synced from the upstream atlas and keeps its palette; the
+    # UK chart recolours the same elevation bands.
+    assert [band[0] for band in header["tints"]] == [feet for feet, _ in TINTS]
     cells = np.frombuffer(content, dtype="<u2").reshape(
         header["height"], header["width"]
     )

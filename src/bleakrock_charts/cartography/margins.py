@@ -124,14 +124,14 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
         village_symbol,
     )
     from bleakrock_charts.cartography.uk_airspace import (
-        AIRWAY_INK,
-        AIRWAY_TINT,
         CTA_LIMITS,
         CTR_LIMITS,
         RAISED_BAND,
-        SURFACE_BAND,
+        atz_sample,
         band_sample,
         legend_label,
+        line_sample,
+        surface_sample,
     )
 
     vfr = kind == "vfr"
@@ -264,7 +264,7 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
             c,
             x,
             y - (0 if vfr else 3),
-            MAGENTA if vfr else BROWN,
+            BLUE if vfr else BROWN,
             north_arrow=0 if vfr else NDB_NORTH_ARROW * 0.75,
         ),
     )
@@ -362,14 +362,17 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
             )
     if fiction and vfr:
         caption("Airspace")
-        band_sample(c, L + 2, y + 5, 27, SURFACE_BAND)
-        text(c, L + 33, y, "CTR or ATZ  •  lower limit SFC", 8.6)
-        y -= 17
         band_sample(c, L + 2, y + 5, 27, RAISED_BAND)
-        text(c, L + 33, y, "CTA  •  lower limit above SFC", 8.6)
+        text(c, L + 33, y, "Class E  •  band marks the limit of CAS", 8.6)
         y -= 17
-        band_sample(c, L + 2, y + 5, 27, RAISED_BAND, AIRWAY_INK, AIRWAY_TINT)
-        text(c, L + 33, y, "Airway (Class E)", 8.6)
+        line_sample(c, L + 2, y + 3, 27)
+        text(c, L + 33, y, "Level change within CAS (no band)", 8.6)
+        y -= 17
+        surface_sample(c, L + 2, y + 5, 27)
+        text(c, L + 33, y, "CAS or ATZ with SFC lower limit", 8.6)
+        y -= 17
+        atz_sample(c, L + 2, y + 3, 27)
+        text(c, L + 33, y, "Aerodrome traffic zone (ATZ)", 8.6, MAGENTA)
         y -= 18
         y -= 2
         legend_label(c, L + 2, y + 2, "BEGGS CTR", "E", CTR_LIMITS)
@@ -383,7 +386,7 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
         para(
             "Class G outside controlled airspace, not lettered. Class C from FL195. "
             "ATZ: 2 NM radius (2.5 NM if the runway exceeds 1850 m), SFC-2000 ft "
-            "above aerodrome level; not shown inside a CTR. AGL bases follow the "
+            "above aerodrome level; not shown when wholly within CAS. AGL bases follow the "
             "terrain, which rises above 22000 ft.",
             8,
         )

@@ -1,7 +1,7 @@
 """VFR chart aerodrome and radio-aid symbols and data blocks, in printed points.
 
 The symbols follow the CAA 1:250 000 and 1:500 000 ICAO charts (ICAO Annex 4
-Appendix 2): a civil aerodrome is a magenta ring; one with a hard runway
+Appendix 2): a civil aerodrome is a blue ring with four ticks; one with a hard runway
 carries its runway pattern inside the ring; a long hard runway is drawn to
 scale. The CAA charts do not mark fuel on the chart face, so fuel moves to
 the aerodrome index in the margin.
@@ -18,7 +18,6 @@ from shapely.ops import linemerge, unary_union
 
 from bleakrock_charts.cartography.drawing import (
     BLUE,
-    MAGENTA,
     Label,
     fill,
     line,
@@ -32,11 +31,12 @@ from bleakrock_charts.uk import AG, channel, com_mhz, nav_mhz
 
 FT_PER_M = 1 / 0.3048
 APT_RADIUS = 4.5
+TICK = 1.9  # length of the civil aerodrome ticks beyond the ring
 FREQ_SIZE = 6.5
 
 # Legacy FAA Class E vignette constants. The UK chart draws controlled
 # airspace with uk_airspace; these remain for the vignette helpers below.
-SURFACE_LINE = MAGENTA
+SURFACE_LINE = BLUE
 SURFACE_WIDTH = 0.020 * 72
 SURFACE_DASH = (5.2, 3.2)
 FLOOR_700_TINT = "#bb4c90"
@@ -257,7 +257,7 @@ def _path(c, shape, x=0, y=0):
 def _airport_geometry(site, point_scale):
     """Ink, knock-out footprint, tint underprint and radius of an aerodrome.
 
-    Soft field: an open magenta ring. Hard runway: the ring with the runway
+    Soft field: an open blue ring. Hard runway: the ring with the runway
     pattern in solid bars inside it. A hard runway of 8070 ft or more: the
     runway pattern itself, outlined to scale.
     """
@@ -282,7 +282,14 @@ def _airport_geometry(site, point_scale):
             ink = silhouette.difference(slots)
         else:
             bars = unary_union([axis.buffer(0.62, cap_style=2) for axis in axes])
-            ink = ring.union(bars)
+            # CAA legend: a civil aerodrome ring carries four ticks, at north,
+            # east, south and west. A field with limited facilities has none.
+            tick = LineString([(0, r - 0.5), (0, r + TICK)]).buffer(0.55, cap_style=2)
+            ticks = unary_union(
+                [affinity.rotate(tick, a, origin=(0, 0)) for a in (0, 90, 180, 270)]
+            )
+            ink = ring.union(bars).union(ticks)
+            silhouette = silhouette.union(ticks)
         if site.get("vor"):
             scale = point_scale or 0
             vx = (site.get("vor_x", site.get("x", 0)) - site.get("x", 0)) * scale
@@ -295,7 +302,7 @@ def _airport_geometry(site, point_scale):
 
 def draw_vfr_airport(c, x, y, site, point_scale=None):
     ink, _, _, r = _airport_geometry(site, point_scale)
-    fill(c, MAGENTA)
+    fill(c, BLUE)
     c.drawPath(_path(c, ink, x, y), stroke=0, fill=1, fillMode=0)
     return r
 
@@ -374,7 +381,7 @@ def _ndb_screen(c, x, y):
             a = 2 * math.pi * (i + 0.47 * (ring % 2)) / n
             xx, yy = x + math.sin(a) * r, y + math.cos(a) * r
             path.circle(xx, yy, 0.18)
-    fill(c, MAGENTA)
+    fill(c, BLUE)
     c.drawPath(path, stroke=0, fill=1)
 
 
@@ -419,7 +426,7 @@ class _NavLabel(Label):
         self.site = site
         self.name = site["name"].upper()
         self.code = morse_rows(site["ident"])
-        self.ink = BLUE if site.get("vor") else MAGENTA
+        self.ink = BLUE
         self.type_title = (
             sectional_vor_type(site.get("charted_vor_kind", site.get("vor_kind")))
             if site.get("vor")
@@ -428,7 +435,7 @@ class _NavLabel(Label):
         self.fragments = []
         if site.get("ndb"):
             self.fragments.append(
-                (str(int(site["ndb"])), MAGENTA, "Helvetica-Bold", False)
+                (str(int(site["ndb"])), BLUE, "Helvetica-Bold", False)
             )
         if site.get("vor"):
             self.fragments.append(
@@ -559,7 +566,7 @@ class _AirportLabel(Label):
         super().__init__(
             x,
             y,
-            [(self.title, 6.5, MAGENTA, "Helvetica-Bold")],
+            [(self.title, 6.5, BLUE, "Helvetica-Bold")],
             priority=98 if site.get("vor") else 85,
             pad=0.8,
             gap=8,
@@ -579,7 +586,7 @@ class _AirportLabel(Label):
             y + h - 7.6,
             self.title,
             6.5,
-            MAGENTA,
+            BLUE,
             "Helvetica-Bold",
             "center",
             0.65,
@@ -601,7 +608,7 @@ class _AirportLabel(Label):
             )
         xx = x + (w - self.row_width) / 2
         for s, n, f in self.parts:
-            text(c, xx, y + 0.85, s, n, MAGENTA, f, halo=0.65, weight_stroke=0.08)
+            text(c, xx, y + 0.85, s, n, BLUE, f, halo=0.65, weight_stroke=0.08)
             xx += stringWidth(s, f, n) + 2.5
 
 
@@ -616,7 +623,7 @@ def draw_vfr_field_and_radios(c, x, y, site, scale):
         c.clipPath(clip, stroke=0, fillMode=0)
         _ndb_screen(c, nx, ny)
         c.restoreState()
-    fill(c, MAGENTA)
+    fill(c, BLUE)
     c.drawPath(_path(c, ink, x, y), stroke=0, fill=1, fillMode=0)
     if site.get("vor"):
         dx = (site.get("vor_x", site["x"]) - site["x"]) * scale

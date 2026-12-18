@@ -25,14 +25,16 @@ The transition altitude is 18000 ft throughout Bleakrock. Statute-mile visibilit
 
 ## VFR chart (ICAO 1:250 000)
 
-- **Controlled airspace.** A CTR or CTA has a solid blue boundary with a tinted inner band. The band is wider for airspace from the surface. A box gives the name, the class letter and the vertical limits, for example `BEGGS CTR`, `E`, `SFC-FL195`. CTAs read `700 AGL-FL195`.
-- **Airways.** Each ATS route is Class E from 1200 ft AGL to FL195. Its edge has a paler blue band and a boxed designator with its limits, for example `W11`, `E`, `1200 AGL-FL195`. The VFR chart prints no radials, mileages or intersection names. Use the IFR chart for those.
+- **Colours.** The chart follows the CAA ICAO 1:500 000 legend (Version 2, 2008), which the 1:250 000 sheets share. Civil aeronautical information is printed in one blue (`#2b3a8f`): aerodromes, navaids, VRPs, obstacles, MEFs and controlled airspace. ATZs are maroon (`#a3195b`), the colour the CAA uses for government aerodromes and airspace restrictions.
+- **Terrain.** Pale layer tints run from a green-white lowland through creams and buffs to soft browns on the summits, under light grey hill shading and brown contours every 500 ft. The FAA sectional tints and heavy relief shading are no longer used.
+- **Controlled airspace.** Class E has a pecked blue boundary. A lavender tint band runs inside the outer limit of controlled airspace (CAS) only. Lines without a band are level changes within CAS, such as a CTR inside its CTA or an airway joining a CTA. Airspace whose lower limit is the surface (a CTR or ATZ) has a pale pink fill. A box gives the name, the class letter and the vertical limits. Limits with an FL195 ceiling are written with a plus after the base, as on the CAA charts: `BEGGS CTR`, `E`, `SFC+`. CTAs read `700 AGL+`.
+- **Airways.** Each ATS route is Class E from 1200 ft AGL to FL195 and is drawn like the other Class E airspace. A boxed designator gives its limits, for example `W11`, `E`, `1200 AGL+`. The VFR chart prints no radials, mileages or intersection names. Use the IFR chart for those.
 - **Class G and Class C.** Class G is the airspace outside controlled airspace and is not lettered. Class C begins at FL195.
-- **Aerodrome traffic zones.** An ATZ is a circle of 2 NM radius, or 2.5 NM where the longest runway exceeds 1850 m, from the surface to 2000 ft above aerodrome level. It is not drawn where a CTR already covers the aerodrome. Its label reads, for example, `TINMAN ATZ`, then a boxed `A/G` and `122.800`.
-- **Aerodromes.** The symbol is a magenta ring. A hard runway adds runway bars, and a runway of 8070 ft or more is drawn to scale. The label gives the name and identifier in bold capitals, then the elevation and the Air/Ground frequency. Runway length, lighting (`LIT`) and AVGAS are in the margin index.
-- **Radio navigation aids.** A navaid box gives the name, then the frequency, identifier and DME channel in UK AIP order: `MORTON`, `421`, `114.50 MTN CH92X`. Nothing is underlined.
+- **Aerodrome traffic zones.** An ATZ is a circle of 2 NM radius, or 2.5 NM where the longest runway exceeds 1850 m, from the surface to 2000 ft above aerodrome level. It is drawn as a ring of maroon beads over the pink surface fill. An ATZ wholly within CAS is not charted. Its label is maroon, for example `TINMAN ATZ`, then a boxed `A/G` and `122.800`.
+- **Aerodromes.** A civil aerodrome with a hard runway is a blue ring with four ticks at north, east, south and west, and its runway bars inside. An unpaved strip, with limited facilities, is a plain blue ring. A runway of 8070 ft or more is drawn to scale. The label gives the name and identifier in bold capitals, then the elevation and the Air/Ground frequency. Runway length, lighting (`LIT`) and AVGAS are in the margin index.
+- **Radio navigation aids.** VORs, DMEs and NDBs are blue. A VOR has a compass rose, which is aligned to grid north because Bleakrock has no magnetic variation. A navaid box gives the name, then the frequency, identifier and DME channel in UK AIP order: `MORTON`, `421`, `114.50 MTN CH92X`. Nothing is underlined.
 - **Visual reporting points.** A VRP is a blue cross within a circle, linked to its name in a blue box. The five-letter code under the name is the planner identifier.
-- **Obstacles and terrain.** Obstacles of 300 ft AGL or more are charted with their elevation AMSL and their height AGL in brackets. Each 10 NM grid square has a maximum elevation figure (MEF) in thousands and hundreds of feet.
+- **Obstacles and MEFs.** Obstacles of 300 ft AGL or more are charted with their elevation AMSL and their height AGL in brackets. Each 10 NM grid square has a blue maximum elevation figure (MEF) in thousands and hundreds of feet, for example 3².
 
 ## IFR chart (ENR 6 Lower ATS Routes)
 
@@ -56,6 +58,6 @@ The transition altitude is 18000 ft throughout Bleakrock. Statute-mile visibilit
 ## References
 
 - CAA, *VFR Reporting Points*: the blue box and cross-in-circle symbol. [caa.co.uk/publication/download/17400](https://caa.co.uk/publication/download/17400)
-- CAA, *UK 1:250 000 / 1:500 000 chart legend*: airspace bands, ATZ and aerodrome symbols. [UK half-mil legend, December 2008](https://www.dhpc.org.uk/assets/files/competitions/UK_HALF_LEGEND_A4_Dec_08.pdf)
+- CAA, *Aeronautical Chart ICAO 1:500 000, Reference to Air Information* (Version 2, 2008): colours, airspace banding, ATZ beads, surface fill, aerodrome and navaid symbols, MEFs. [UK half-mil legend, December 2008](https://www.dhpc.org.uk/assets/files/competitions/UK_HALF_LEGEND_A4_Dec_08.pdf)
 - NATS, *UK AIP ENR 6 – En-route charts* and *AD 2 – Aerodromes*. [nats-uk.ead-it.com](https://nats-uk.ead-it.com/)
 - ICAO Annex 4, *Aeronautical Charts*: chart titles and symbology.

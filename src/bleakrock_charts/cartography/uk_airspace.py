@@ -1,12 +1,16 @@
 """Controlled airspace and ATZs on the VFR chart, in the CAA's ICAO style.
 
-The CAA 1:250 000 and 1:500 000 charts draw the boundary of controlled
-airspace (CAS) as a blue line with a tinted band on its inner side, and print
-each area's name, class and vertical limits in a box: ``BEGGS CTR`` over
-``E SFC-FL195``. The band is broad where the lower limit is the surface (CTR,
-ATZ) and narrow where CAS starts above it (CTA, airways). Airspace outside
-CAS is Class G and is not lettered. An ATZ that lies wholly inside CAS is not
-shown (CAA chart legend).
+Drawn to the CAA ICAO 1:500 000 legend (Version 2, 2008), which the
+1:250 000 sheets share:
+
+* Class E airspace has a pecked blue boundary. Tint banding marks only the
+  extremity of controlled airspace (CAS); lines without banding inside it
+  are level changes, such as a CTR boundary within its CTA.
+* CAS or an ATZ whose lower limit is the surface has a pale pink fill.
+* An ATZ is a maroon beaded circle; its label is maroon. ATZs wholly inside
+  CAS are not shown.
+* Limits whose upper level is FL195 are written with a plus after the base:
+  ``SFC+``, ``700 AGL+``. Class G is not lettered.
 
 Bleakrock's authored design maps onto UK classes like this:
 
@@ -25,32 +29,46 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from shapely.geometry import Point
 from shapely.ops import unary_union
 
-from bleakrock_charts.cartography.drawing import Label, fill, stroke, text
-from bleakrock_charts.uk import (
-    AG,
-    UPPER_CLASS_C_FL,
-    atz_radius_nm,
-    com_mhz,
-    vertical_limits,
+from bleakrock_charts.cartography.drawing import (
+    BLUE,
+    MAGENTA,
+    Label,
+    fill,
+    stroke,
+    text,
 )
+from bleakrock_charts.uk import AG, UPPER_CLASS_C_FL, atz_radius_nm, com_mhz
 
 NM = 1852.0
-CAS_INK = "#1f4e9c"
-CAS_TINT = "#5d86c9"
-AIRWAY_INK = "#5a6f9c"
-AIRWAY_TINT = "#8e9fc6"
+CAS_INK = BLUE
+CAS_TINT = "#8c90cc"  # Class E band: pale lavender once screened
+AIRWAY_INK = CAS_INK
+AIRWAY_TINT = CAS_TINT
+ATZ_INK = MAGENTA  # CAA maroon
+SURFACE_TINT = "#e7a9c8"  # CAS or ATZ from the surface: pale pink
+SURFACE_ALPHA = 0.22
 CAS_LINE = 0.9
-SURFACE_BAND = 6.0  # points; CTR and ATZ (lower limit SFC)
-RAISED_BAND = 3.0  # points; CTA and airway (lower limit above SFC)
-BAND_ALPHA = 0.32
+CLASS_E_DASH = (5.0, 2.4)
+EXTREMITY_BAND = 4.0  # points of tint inside the outer limit of CAS
+RAISED_BAND = EXTREMITY_BAND  # legend sample
+SURFACE_BAND = EXTREMITY_BAND
+BAND_ALPHA = 0.42
 ATZ_LINE = 0.7
+ATZ_BEAD = 0.75  # bead radius
+ATZ_PITCH = 2.9  # bead spacing along the circle
 LABEL_SIZE = 6.2
 UPPER = f"FL{UPPER_CLASS_C_FL}"
 
-CTR_LIMITS = vertical_limits("SFC", UPPER)
-CTA_LIMITS = vertical_limits("700 AGL", UPPER)
-AIRWAY_LIMITS = vertical_limits("1200 AGL", UPPER)
-ATZ_LIMITS = vertical_limits("SFC", "2000 AAL")
+
+def limits_text(lower, upper=UPPER):
+    """CAA chart annotation: a base with an FL195 ceiling is shown as ``base+``."""
+    return f"{lower}+" if upper == UPPER else f"{lower}-{upper}"
+
+
+CTR_LIMITS = limits_text("SFC")
+CTA_LIMITS = limits_text("700 AGL")
+AIRWAY_LIMITS = limits_text("1200 AGL")
+ATZ_LIMITS = limits_text("SFC", "2000 AAL")
 
 
 def _path(c, mp, shape):
@@ -66,8 +84,13 @@ def _path(c, mp, shape):
     return p
 
 
-def cas_boundary(c, mp, shape, band, ink=CAS_INK, tint=CAS_TINT, width=CAS_LINE):
-    """Blue boundary with a tinted band of ``band`` points on its inner side."""
+def _polygons(shape):
+    parts = shape.geoms if hasattr(shape, "geoms") else [shape]
+    return [p for p in parts if not p.is_empty and p.geom_type == "Polygon"]
+
+
+def cas_band(c, mp, shape, band=EXTREMITY_BAND, tint=CAS_TINT):
+    """Tint band of ``band`` points inside the outer limit of ``shape``."""
     if shape.is_empty:
         return
     c.saveState()
@@ -77,22 +100,109 @@ def cas_boundary(c, mp, shape, band, ink=CAS_INK, tint=CAS_TINT, width=CAS_LINE)
     c.setLineJoin(1)
     c.drawPath(_path(c, mp, shape), stroke=1, fill=0)
     c.restoreState()
+
+
+def cas_line(c, mp, shape, ink=CAS_INK, width=CAS_LINE, dash=CLASS_E_DASH):
+    """The boundary itself; Class E is pecked."""
+    if shape.is_empty:
+        return
     c.saveState()
     stroke(c, ink, width)
     c.setLineJoin(1)
+    if dash:
+        c.setDash(*dash)
     c.drawPath(_path(c, mp, shape), stroke=1, fill=0)
     c.restoreState()
 
 
+def surface_fill(c, mp, shape):
+    """Pale pink fill for airspace whose lower limit is the surface."""
+    if shape.is_empty:
+        return
+    c.saveState()
+    fill(c, SURFACE_TINT)
+    c.setFillAlpha(SURFACE_ALPHA)
+    c.drawPath(_path(c, mp, shape), stroke=0, fill=1, fillMode=0)
+    c.restoreState()
+
+
+def cas_boundary(c, mp, shape, band, ink=CAS_INK, tint=CAS_TINT, width=CAS_LINE):
+    """Banded pecked boundary of a standalone area of Class E airspace."""
+    cas_band(c, mp, shape, band, tint)
+    cas_line(c, mp, shape, ink, width)
+
+
+def atz_beads(c, mp, zone, ink=ATZ_INK):
+    """The ATZ circle as a string of maroon beads, outside CAS only."""
+    path = c.beginPath()
+    for poly in _polygons(zone):
+        ring = poly.exterior
+        n = max(12, round(_ring_length(mp, ring) / ATZ_PITCH))
+        for i in range(n):
+            p = ring.interpolate(i / n, normalized=True)
+            path.circle(*mp.point(p.x, p.y), ATZ_BEAD)
+    c.saveState()
+    fill(c, ink)
+    c.drawPath(path, stroke=0, fill=1)
+    c.restoreState()
+
+
+def _ring_length(mp, ring):
+    pts = [mp.point(x, z) for x, z in ring.coords]
+    return sum(
+        ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:], strict=False)
+    )
+
+
 def band_sample(c, x, y, width, band, ink=CAS_INK, tint=CAS_TINT):
-    """Legend sample: the boundary at the top with its band below it."""
+    """Legend sample: the pecked boundary at the top with its band below it."""
     c.saveState()
     fill(c, tint)
     c.setFillAlpha(BAND_ALPHA)
     c.rect(x, y - band, width, band, stroke=0, fill=1)
     c.restoreState()
+    c.saveState()
     stroke(c, ink, CAS_LINE)
+    c.setDash(*CLASS_E_DASH)
     c.line(x, y, x + width, y)
+    c.restoreState()
+
+
+def surface_sample(c, x, y, width, height=8):
+    """Legend sample: pink surface fill under a pecked boundary."""
+    c.saveState()
+    fill(c, SURFACE_TINT)
+    c.setFillAlpha(SURFACE_ALPHA)
+    c.rect(x, y - height, width, height, stroke=0, fill=1)
+    c.restoreState()
+    c.saveState()
+    stroke(c, CAS_INK, CAS_LINE)
+    c.setDash(*CLASS_E_DASH)
+    c.line(x, y, x + width, y)
+    c.restoreState()
+
+
+def atz_sample(c, x, y, width, height=8):
+    """Legend sample: a row of maroon beads over the pink surface fill."""
+    c.saveState()
+    fill(c, SURFACE_TINT)
+    c.setFillAlpha(SURFACE_ALPHA)
+    c.rect(x, y - height, width, height, stroke=0, fill=1)
+    fill(c, ATZ_INK)
+    n = int(width // ATZ_PITCH)
+    for i in range(n + 1):
+        c.circle(x + i * width / n, y, ATZ_BEAD, stroke=0, fill=1)
+    c.restoreState()
+
+
+def line_sample(c, x, y, width):
+    """Legend sample: a pecked boundary with no band (a level change)."""
+    c.saveState()
+    stroke(c, CAS_INK, CAS_LINE)
+    c.setDash(*CLASS_E_DASH)
+    c.line(x, y, x + width, y)
+    c.restoreState()
 
 
 class AirspaceLabel(Label):
@@ -194,21 +304,31 @@ def atz_sites(airports, surface):
 
 
 def draw_vfr_airspace(c, mp, terminals, enroute, airports, labels):
-    """Airways, then CTAs, then CTRs and ATZs, each with its label."""
+    """Fills, the extremity band, boundaries, then ATZs, each with its label."""
     surface = unary_union([t["surface_shape"] for t in terminals])
     terminal = unary_union([t["shape"] for t in terminals])
-    airways = enroute.difference(terminal) if not enroute.is_empty else enroute
-    if not airways.is_empty:
-        cas_boundary(c, mp, enroute, RAISED_BAND, AIRWAY_INK, AIRWAY_TINT, 0.7)
-    for t in terminals:
-        cas_boundary(c, mp, t["shape"], RAISED_BAND)
-    for t in terminals:
-        cas_boundary(c, mp, t["surface_shape"], SURFACE_BAND)
+    cas = unary_union([terminal, enroute]) if not enroute.is_empty else terminal
     zones = atz_sites(airports, surface)
-    for _, _, zone in zones:
-        if zone.difference(surface).is_empty:
+    outside = [zone.difference(cas) for _, _, zone in zones]
+
+    surface_fill(c, mp, unary_union([surface, *outside]))
+    cas_band(c, mp, cas)
+    if not enroute.is_empty:
+        cas_line(c, mp, enroute, AIRWAY_INK, 0.7)
+    for t in terminals:
+        cas_line(c, mp, t["shape"])
+        cas_line(c, mp, t["surface_shape"])
+    for zone, free in zip((z for _, _, z in zones), outside, strict=True):
+        if free.is_empty:
             continue
-        cas_boundary(c, mp, zone, SURFACE_BAND * 0.6, width=ATZ_LINE)
+        # Beads only where the circle lies in Class G.
+        c.saveState()
+        clip = cas.buffer(0.5) if not cas.is_empty else None
+        if clip is not None:
+            outer = zone.buffer(400).difference(clip)
+            c.clipPath(_path(c, mp, outer), stroke=0, fillMode=0)
+        atz_beads(c, mp, zone)
+        c.restoreState()
     for t in terminals:
         name = t["airport"]["name"].upper()
         for shape, inner, kind, limits in (
@@ -219,11 +339,15 @@ def draw_vfr_airspace(c, mp, terminals, enroute, airports, labels):
             if point:
                 x, y = mp.point(*point)
                 labels.items.append(AirspaceLabel(x, y, f"{name} {kind}", "E", limits))
-    for site, radius, _ in zones:
+    for (site, radius, _), free in zip(zones, outside, strict=True):
+        if free.is_empty:
+            continue  # wholly within CAS: not charted (CAA legend)
         x, y = mp.point(site["x"], site["z"] + radius * NM * 0.72)
         freq = com_mhz(site.get("unicom_mhz") or 122.8)
         labels.items.append(
-            AirspaceLabel(x, y, f"{site['name'].upper()} ATZ", AG, freq, priority=30)
+            AirspaceLabel(
+                x, y, f"{site['name'].upper()} ATZ", AG, freq, ATZ_INK, priority=30
+            )
         )
     return zones
 

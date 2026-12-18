@@ -8,8 +8,11 @@ from reportlab.lib.colors import HexColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
 INK = "#252421"
-BLUE = "#076390"
-MAGENTA = "#86395e"
+# CAA ICAO 1:250 000 / 1:500 000 legend: civil aeronautical information is
+# printed in one blue (aerodromes, navaids, VRPs, obstacles, MEFs, controlled
+# airspace); government aerodromes, ATZs and airspace restrictions in maroon.
+BLUE = "#2b3a8f"
+MAGENTA = "#a3195b"  # CAA maroon
 # En-route ink, NATS ENR 6 style: every route, navaid and aerodrome is navy;
 # aerodromes without an instrument approach are a lighter blue-grey.
 NAVY = "#1d2d6e"
@@ -162,7 +165,7 @@ def rose(c, x, y, r, color):
 
 
 def airport_symbol(c, x, y, site, mode):
-    ink = MAGENTA if mode == "vfr" else ifr_airport_ink(site)
+    ink = BLUE if mode == "vfr" else ifr_airport_ink(site)
     rws = site["runways"]
     if mode == "ifr":
         r = 5.7 if site.get("vor") or site.get("ndb") else 4.5

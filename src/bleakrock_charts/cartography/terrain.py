@@ -17,19 +17,24 @@ CONTOUR_FT = 500
 # IAC 2 §3.8.2.2.1 and Appendix 3 (A-16): basic, intermediate and auxiliary
 # contours are all solid .006" lines. The FAA has no heavier index contour.
 CONTOUR_WIDTH_PT = 0.006 * 72
-CONTOUR_OPACITY = 0.72
-# Lower edge of each band in feet. Colors sampled from the FAA Chart
-# Users' Guide elevation scale and Juneau sectional.
+CONTOUR_OPACITY = 0.6
+CONTOUR_COLOUR = "#8a7354"  # CAA brown contours
+# Lower edge of each band in feet. CAA ICAO 1:250 000 / 1:500 000 style layer
+# tints: a pale green-white lowland, creams and buffs through the hills and
+# soft browns on the summits, under light grey hill shading, so that the
+# blue aeronautical overprint reads first.
 TINTS = (
-    (0, "#deeac4"),
-    (1000, "#cfdfb0"),
-    (2000, "#fff6db"),
-    (3000, "#f8eab9"),
-    (5000, "#f3d58c"),
-    (7000, "#e4be9a"),
-    (9000, "#f1b57f"),
-    (12000, "#b68f40"),
+    (0, "#e8efd6"),
+    (1000, "#f2f0d2"),
+    (2000, "#f1e6bf"),
+    (3000, "#ead7a6"),
+    (5000, "#e0c48f"),
+    (7000, "#d3ad7a"),
+    (9000, "#c3976a"),
+    (12000, "#b38a64"),
 )
+# Strength of the Lambert hill shading (RGB levels at full light contrast).
+RELIEF_SHADE = 30
 WATER = "#d8e8f6"
 SHORE = "#78abca"
 IFR_WATER = "#d5eaf7"  # NATS ENR 6: pale blue sea, white land
@@ -90,7 +95,7 @@ def _vfr_plate(heights, metres_x, metres_y, line_scale, pixels_per_point=None):
     east = 1.55 * grad_x / metres_x
     south = 1.55 * grad_south / metres_y
     light = (0.7071 + 0.5 * (east + south)) / np.sqrt(1 + east * east + south * south)
-    rgb += (54 * (light - 0.7071))[..., None]
+    rgb += (RELIEF_SHADE * (light - 0.7071))[..., None]
 
     # Estimate distance to an elevation isoline in image pixels. This keeps
     # stroke width independent of terrain slope and antialiases thin contours.
@@ -103,7 +108,7 @@ def _vfr_plate(heights, metres_x, metres_y, line_scale, pixels_per_point=None):
     half_width = CONTOUR_WIDTH_PT * (pixels_per_point or line_scale) / 2
     coverage = np.clip(0.5 + half_width - distance, 0, 1)
     opacity = coverage * CONTOUR_OPACITY * (nearest >= 1) * (rise > 0.0001)
-    rgb += (_rgb("#625e52") - rgb) * opacity[..., None]
+    rgb += (_rgb(CONTOUR_COLOUR) - rgb) * opacity[..., None]
 
     wet = dry <= 0
     rgb[wet] = _rgb(WATER)
@@ -169,7 +174,7 @@ def _terrain_lut():
     error = (residual**2).sum(axis=-1) + 22 * (1 - scale) ** 2
     weights = np.exp(-(error - error.min(axis=1, keepdims=True)) / 46)
     weights /= weights.sum(axis=1, keepdims=True)
-    corrected = weights @ target + (85 * (weights * (scale - 1)).sum(axis=1))[:, None]
+    corrected = weights @ target + (45 * (weights * (scale - 1)).sum(axis=1))[:, None]
     # Bake a blue shoreline into the VFR plate from the game's coast ink.
     sea = _bitmap_wet(samples)
     shore = np.clip((205 - samples[:, 1]) / 75, 0, 1)

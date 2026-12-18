@@ -15,17 +15,16 @@ from PIL import Image, ImageFilter
 VFR = {
     "252421": "f6f3df",  # topography
     "24221d": "f6f3df",
-    "076390": "76d9ff",  # VOR, MEF, VRP
-    "86395e": "ff9bdb",  # aerodrome / NDB
+    "2b3a8f": "9cc0ff",  # CAA blue: aerodromes, navaids, VRP, MEF, CAS
+    "a3195b": "ff9bdb",  # CAA maroon: ATZ
     "337ca4": "91d8fa",
     "3986a7": "77caee",
     "55524a": "ffdfab",  # contours
     "4e6064": "819798",
     "8cbfd4": "183e55",
-    "1f4e9c": "9cc0ff",  # controlled airspace boundary
-    "5d86c9": "3c64a8",  # controlled airspace band
-    "5a6f9c": "a6b6e0",  # airway boundary
-    "8e9fc6": "4a5a85",  # airway band
+    "8c90cc": "3c4a96",  # Class E band
+    "e7a9c8": "5a2846",  # surface CAS / ATZ fill
+    "8a7354": "ffdfab",  # terrain contours
     "fffef5": "0a1019",
     "fffdf2": "0a1019",
     "ffffff": "0a1019",
@@ -60,14 +59,14 @@ PLATE = {
 }
 # Sea level, then 1, 2, 3, 5, 7, 9 and 12 thousand feet.
 RELIEF = {
-    "deeac4": "102d27",
-    "cfdfb0": "1b3c32",
-    "fff6db": "343830",
-    "f8eab9": "403c2c",
-    "f3d58c": "50412a",
-    "e4be9a": "584032",
-    "f1b57f": "603b2b",
-    "b68f40": "673332",
+    "e8efd6": "102d27",
+    "f2f0d2": "1b3c32",
+    "f1e6bf": "343830",
+    "ead7a6": "403c2c",
+    "e0c48f": "50412a",
+    "d3ad7a": "584032",
+    "c3976a": "603b2b",
+    "b38a64": "673332",
 }
 COAST = {
     "ffffff": "101925",  # land

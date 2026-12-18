@@ -459,8 +459,8 @@ def test_margin_without_an_edition_prints_a_preview_of_the_build():
 
 
 def test_contour_values_stay_legible_on_dark_tints():
-    assert contour_value_ink("#deeac4") == CONTOUR_INK
-    for mask in ("#b68f40", "#8a6a2c", "#6b5120"):
+    assert contour_value_ink("#e8efd6") == CONTOUR_INK
+    for mask in ("#b38a64", "#8a6a2c", "#6b5120"):
         assert contrast(contour_value_ink(mask), mask) >= 4.5
 
 

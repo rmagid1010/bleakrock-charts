@@ -19,6 +19,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from bleakrock_charts.cartography.terrain import TINTS
+
 ROOT = Path(__file__).resolve().parents[1]
 ATLAS = ROOT / "site" / "map"
 FT = 0.3048
@@ -107,9 +109,9 @@ def build(out, atlas=ATLAS):
     points = np.pad(elevation, ((0, 1), (0, 1)), mode="edge")
     np.savez_compressed(out / "terrain.npz", elevation=points, max_elevation=points)
 
-    levels = [t[0] for t in meta["tints"]]
+    levels = [t[0] for t in TINTS]
     colours = np.array(
-        [[int(t[1][i : i + 2], 16) for i in (1, 3, 5)] for t in meta["tints"]],
+        [[int(t[1][i : i + 2], 16) for i in (1, 3, 5)] for t in TINTS],
         np.uint8,
     )
     index = np.clip(np.searchsorted(levels, feet, side="right") - 1, 0, len(levels) - 1)
