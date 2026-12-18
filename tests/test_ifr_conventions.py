@@ -50,8 +50,9 @@ def test_class_g_is_the_sheet_outside_every_class_e_area():
     assert area.symmetric_difference(expected).area < 1e-6
 
 
-def test_class_g_screen_matches_the_alaska_charts():
-    assert sheets.CLASS_G_SCREEN == "#e4dcd2"
+def test_class_g_is_not_shaded_on_the_enr_6_chart():
+    # ENR 6 leaves uncontrolled airspace white.
+    assert sheets.CLASS_G_SCREEN == "#ffffff"
 
 
 # --- Leaders -----------------------------------------------------------------
@@ -138,10 +139,11 @@ def field(**extra):
 
 
 def test_airport_data_soft_surface_and_no_lighting():
-    assert airport_data(field()) == "155 - 20s"
+    # Elevation, then the longest runway in metres; G marks an unpaved surface.
+    assert airport_data(field()) == "155 609G"
 
 
-def test_airport_data_lit_hard_runway_and_70_ft_division():
+def test_airport_data_hard_runway_in_metres():
     site = field(
         runway_lighting=True,
         runways=[
@@ -149,9 +151,9 @@ def test_airport_data_lit_hard_runway_and_70_ft_division():
             {"heading": 90, "length_m": 2000 / 3.280839895013123, "surface": "Gravel"},
         ],
     )
-    assert airport_data(site) == "155 L 81"
-    site["runways"][0]["length_m"] = 8069 / 3.280839895013123
-    assert airport_data(site) == "155 L 80"
+    assert airport_data(site) == "155 2460"
+    site["runways"][0]["surface"] = "Gravel"
+    assert airport_data(site) == "155 2460G"
 
 
 def test_airport_name_is_printed_above_the_data_for_every_airport(monkeypatch):
@@ -161,7 +163,7 @@ def test_airport_name_is_printed_above_the_data_for_every_airport(monkeypatch):
     sites = [field(), field(name="Oakden", vor=112.75, dme_available=True, x=300.0)]
     sheets.ifr_facilities(None, MAP, sites, labels)
     airports = [lb for lb in labels.items if not isinstance(lb, EnroutePlate)]
-    assert [lb.rows[0][0] for lb in airports] == ["Fisher", "Oakden"]
+    assert [lb.rows[0][0] for lb in airports] == ["FISHER", "OAKDEN"]
     assert airports[0].rows == airport_rows(sites[0], BROWN)
     assert airports[0].align_rows == "center"
 
@@ -213,7 +215,7 @@ def test_enroute_vor_symbol_has_no_centre_dot(monkeypatch):
 
 @pytest.mark.parametrize(
     "mhz, expected",
-    [(114.5, "92"), (112.75, "74(Y)"), (109.55, "32(Y)")],
+    [(114.5, "CH92X"), (112.75, "CH74Y"), (109.55, "CH32Y")],
 )
 def test_vor_dme_box_prints_the_channel(mhz, expected):
     site = {
@@ -226,7 +228,7 @@ def test_vor_dme_box_prints_the_channel(mhz, expected):
     assert channel_text(site) == expected
     plate = EnroutePlate(0, 0, site)
     assert plate.radio_text.split() == [
-        f"{mhz:.2f}".rstrip("0") if f"{mhz:.2f}".endswith("0") else f"{mhz:.2f}",
+        f"{mhz:.2f}",
         "OKN",
         expected,
     ]
@@ -252,26 +254,28 @@ def test_grid_cardinal_directions():
     ]
 
 
-def test_mca_lines_follow_the_faa_format_and_consolidate():
+def test_mca_lines_consolidate_in_one_ink():
     rows = mca_lines(
         [
-            ("V15", 8700, "NE"),
-            ("V15", 8500, "NE"),  # A lower transition-specific value.
-            ("V11", 8700, "NE"),
+            ("W15", 8700, "NE"),
+            ("W15", 8500, "NE"),  # A lower transition-specific value.
+            ("W11", 8700, "NE"),
             ("A7", 9400, "N"),
         ]
     )
-    assert rows == [("A7 9400N", BROWN), ("V11-15 8700NE", BLACK)]
+    # ENR 6 prints every route in the same ink.
+    assert rows == [("A7 9400N", BLACK), ("W11-15 8700NE", BLACK)]
 
 
 def test_mta_line_format():
     assert mta_line("V32", "W", "V257", "N", 11000) == ("V32 W to V257 N 11000", BLACK)
-    assert mta_line("V11", "S", "B9", "E", 9600)[1] == BROWN
+    assert mta_line("W11", "S", "B9", "E", 9600)[1] == BLACK
+    assert mta_line("W11", "S", "B9", "E", 20000)[0] == "W11 S to B9 E FL200"
 
 
 def test_restriction_headings_at_fix_and_navaid():
-    mca = [("V16 12300E", BLACK)]
-    mta = [("V16 E to V17 S 12700", BLACK)]
+    mca = [("W16 12300E", BLACK)]
+    mta = [("W16 E to W17 S 12700", BLACK)]
     assert restriction_rows(mca, [], at_fix=True) == mca
     assert restriction_rows(mca, [], at_fix=False) == [("MCA", BLACK), *mca]
     assert restriction_rows(mca, mta, at_fix=True) == [
@@ -414,17 +418,19 @@ def test_ifr_legend_lists_the_enroute_symbols(monkeypatch):
     margins.margin(c, mp, data, "ifr", True, [], 250000)
     page = " | ".join(written)
     for entry in (
-        "AIRPORTS",
-        "RADIO FACILITIES",
-        "Fix  •  non-compulsory reporting point",
-        "MCA or MTA at a fix or NAVAID",
-        "MEA or MOCA change",
-        "Total NM between stations",
-        "Victor airway",
-        "Off-route obstruction clearance altitude",
-        "uncontrolled (Class G)",
+        "AERODROMES",
+        "RADIO NAVIGATION AIDS",
+        "ATS ROUTES AND SIGNIFICANT POINTS",
+        "Significant point  •  on request",
+        "MCA or MTA at a point or navaid",
+        "Change of minimum level",
+        "Total NM between navaids",
+        "VOR route (W)",
+        "Area minimum altitude (AMA)",
+        "Class G elsewhere below FL195",
         "AIRSPACE",
+        "Transition altitude 18000 ft",
     ):
         assert entry in page or entry.upper() in page, entry
-    # Airport symbols are no longer listed as radio facilities.
-    assert page.index("Airfield without") < page.index("RADIO FACILITIES")
+    # Aerodrome symbols are not listed as radio navigation aids.
+    assert page.index("Aerodrome without") < page.index("RADIO NAVIGATION AIDS")

@@ -35,7 +35,7 @@ class AtlasRoutes {
     return type + "/" + facility.ident.toLowerCase();
   }
 
-  // The route rides along on every map address. Colons stay readable: ?route=APT:MTN+V11+APT:OKN
+  // The route rides along on every map address. Colons stay readable: ?route=APT:MTN+W11+APT:OKN
   withPlan(url, plan, tab, flight = null) {
     if (plan) url.searchParams.set("route", plan);
     if ((plan && tab) || tab === "flight") url.searchParams.set("fpl", tab);

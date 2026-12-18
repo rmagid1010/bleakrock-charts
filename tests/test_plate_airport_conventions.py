@@ -164,20 +164,25 @@ def synthetic_book(tmp_path):
 @pytest.mark.parametrize(
     ("ceiling", "vis", "text"),
     [
-        (800, 2.5, "800-2½"),
-        (400, 1.75, "400-1¾"),
-        (3200, 2, "3200-2"),
-        (300, 0.75, "300-¾"),
-        (None, 1, "1"),
+        (800, 2.5, "800 ft / 4000 m"),
+        (400, 1.75, "400 ft / 2800 m"),
+        (3200, 2, "3200 ft / 3200 m"),
+        (300, 0.75, "300 ft / 1200 m"),
+        (None, 1, "1600 m"),
     ],
 )
-def test_ceiling_vis_uses_jeppesen_notation(ceiling, vis, text):
+def test_ceiling_vis_reads_feet_then_metres(ceiling, vis, text):
     assert ceiling_vis(ceiling, vis) == text
 
 
-def test_vis_text_fraction_glyphs():
-    assert [vis_text(v) for v in (0.25, 0.5, 1.25, 3)] == ["¼", "½", "1¼", "3"]
-    assert vis_text(1.375) == "1 3/8"  # no glyph in the face: spaced fraction
+def test_vis_text_is_in_metres():
+    assert [vis_text(v) for v in (0.25, 0.5, 1.25, 3)] == [
+        "400 m",
+        "800 m",
+        "2000 m",
+        "4800 m",
+    ]
+    assert vis_text(10) == "16 km"
 
 
 def test_grid_position_reads_like_latitude_then_longitude():
@@ -200,18 +205,18 @@ def test_heading_carries_edition_position_and_airport_name(tmp_path):
     a = airport() | {"x": 12345.0, "z": -6789.0}
     with render_airport(tmp_path / "a.pdf", a, ground()) as doc:
         text = doc[0].get_text()
-    assert "REV 1.4.0" in text and "Eff 15 Dec 26" in text
+    assert "REV 1.4.0" in text and "WEF 15 DEC 26" in text
     assert EDITION.line() in text  # footer: the line tools/edition.py reads
-    assert "Apt Elev" in text and "S6.79 E12.35" in text
-    assert "TESTFIELD, BLEAKROCK" in text
-    assert text.count("TESTFIELD\n") == 1  # airport name once, under the location
+    assert "AD ELEV 984 FT" in text and "S6.79 E12.35" in text
+    assert "AD 2.TF-2-1" in text and "AERODROME CHART - ICAO" in text
+    assert text.count("TESTFIELD (TF)\n") == 1  # aerodrome name once
     assert "AIRPORT BRIEFING" not in text and "\nAIRPORT\n" not in text
 
 
 def test_heading_without_edition_is_a_preview(tmp_path):
     with render_airport(tmp_path / "a.pdf", airport(), ground(), edition=None) as doc:
         text = doc[0].get_text()
-    assert "PREVIEW" in text and "Not for release" in text
+    assert "PREVIEW" in text and "NOT FOR RELEASE" in text
 
 
 def test_plan_shows_hangar_without_player_or_spawn_metadata(tmp_path):
@@ -248,19 +253,20 @@ def test_alternate_minimums_use_ceiling_vis(tmp_path):
     )
     with render_airport(tmp_path / "a.pdf", airport(), ground(), [app]) as doc:
         text = doc[0].get_text()
-    assert "1000-2½" in text and "′ – " not in text
+    assert "1000 ft / 4000 m" in text and "′" not in text
 
 
 def test_runway_information_pairs_both_ends_in_one_row():
     table = _runway_table(crossing_field())
-    assert table.headings[0] == "RWY" and "WIDTH" in table.headings
+    assert table.headings[0] == "RWY" and "WIDTH m" in table.headings
     assert table.rows[0] == (
         "08\n26",
-        "RL  ALS\nRL  PAPI (angle 2.8°)  TCH 50′",
+        "RL  ALS\nRL  PAPI (angle 2.8°)  TCH 50",
+        "1212",
         "Paved",
-        "98′",
+        "30",
     )
-    assert table.rows[1] == ("15/33", "—", "Gravel", "82′")
+    assert table.rows[1] == ("15/33", "—", "1000", "Gravel", "25")
     assert not any("×" in cell for row in table.rows for cell in row)
 
 
@@ -272,7 +278,7 @@ def test_threshold_elevations_have_leaders_to_their_own_threshold(
 
     def spy(c, text, anchor, layout, *args, **kwargs):
         ok = original(c, text, anchor, layout, *args, **kwargs)
-        if text.startswith("Elev"):
+        if text.startswith("THR "):
             placed.append((ok, anchor, layout.labels[-1], layout.leaders[-1]))
         return ok
 
@@ -291,8 +297,8 @@ def test_grid_scale_obstacle_and_badges(tmp_path):
     with render_airport(tmp_path / "a.pdf", airport(), crossing_field()) as doc:
         text = doc[0].get_text()
     assert "0 km" in text and "E 0 km" not in text and "N 0 km" not in text
-    assert "Feet" in text and "Meters" in text and " m / " not in text
-    assert "5126′" in text
+    assert "Feet" in text and "Metres" in text and " m / " not in text
+    assert "5126" in text and "′" not in text
 
 
 @pytest.mark.parametrize(
@@ -365,9 +371,9 @@ def test_index_uses_embedded_plate_faces_and_full_edition_line(synthetic_book):
     assert EDITION.line() in page.get_text()
 
 
-def test_bookmarks_name_the_second_sheet_like_its_band(synthetic_book):
+def test_bookmarks_name_the_aerodrome_chart_by_its_aip_reference(synthetic_book):
     titles = [t for _, t, _ in synthetic_book.get_toc()]
-    assert "10-9 Airport diagram" in titles
+    assert "AD 2.TF-2-1 Aerodrome chart" in titles
 
 
 def _ink_margin(page):

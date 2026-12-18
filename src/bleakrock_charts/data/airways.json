@@ -1,7 +1,7 @@
 {
   "station_routes": [
     {
-      "id": "V12",
+      "id": "W12",
       "title": "Cross-Island",
       "family": "VOR",
       "alignments": [
@@ -17,7 +17,7 @@
       ]
     },
     {
-      "id": "V11",
+      "id": "W11",
       "title": "Western Trunk",
       "family": "VOR",
       "alignments": [
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "V15",
+      "id": "W15",
       "title": "East Coast Connector",
       "family": "VOR",
       "alignments": [
@@ -111,7 +111,7 @@
   ],
   "intersection_routes": [
     {
-      "id": "V13",
+      "id": "W13",
       "title": "Western Shortcut",
       "stations": [
         "Beggs",
@@ -124,7 +124,7 @@
       "fix": "TAVRI"
     },
     {
-      "id": "V16",
+      "id": "W16",
       "title": "Northern Crossing",
       "stations": [
         "Oakden",
@@ -142,7 +142,7 @@
       }
     },
     {
-      "id": "V17",
+      "id": "W17",
       "title": "Sparks Crossing",
       "stations": [
         "Beggs",

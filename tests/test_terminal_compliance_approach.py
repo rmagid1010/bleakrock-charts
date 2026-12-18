@@ -234,7 +234,7 @@ def test_aligned_circling_only_keeps_straight_in_angle_and_tch(tmp_path):
     assert p["vda_deg"] == pytest.approx(3.85)
     assert p["tch_ft"] == 40
     assert p["circling_vda_deg"] == pytest.approx(3.86, abs=0.01)
-    assert descent_notes(p) == ["Descent angle 3.85°", "TCH 40′"]
+    assert descent_notes(p) == ["Descent angle 3.85°", "TCH 40"]
 
 
 def test_non_aligned_circling_charts_no_descent_angle(tmp_path):
@@ -333,7 +333,7 @@ def test_airport_page_enters_standard_for_standard_alternate():
     ]
     _, alternate = _minima({"ends": []}, apps, [])
     assert alternate.rows[0] == ("VOR/DME-A", "Standard")
-    assert alternate.rows[1][1] == "3200-2"  # Jeppesen ceiling-visibility
+    assert alternate.rows[1][1] == "3200 ft / 3200 m"  # ceiling, then VIS
 
 
 def test_no_faf_ndb_pt_completion_within_allowance_of_mda(tmp_path):

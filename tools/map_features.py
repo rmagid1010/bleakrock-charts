@@ -264,7 +264,7 @@ def navigation(airspace, groups, projection):
             }
 
     # A turn onto another airway can name a fix defined much later in the
-    # register (e.g. V12 references TAVRI on V13). Resolve after indexing.
+    # register (e.g. W12 references TAVRI on W13). Resolve after indexing.
     for leg in airspace["routes"]:
         crossings = leg.get("mca_evaluations") or [{}] * len(leg.get("turns", []))
         for turn, crossing in zip(leg.get("turns", []), crossings, strict=True):
@@ -303,7 +303,7 @@ def reporting_points(airspace, bounds):
     west, south, east, north = bounds
     result = []
     for p in airspace.get("reporting_points", []):
-        if len(p.get("hits", [])) != 3:
+        if len(p.get("hits", [])) != 2:
             raise ValueError(f"Missing printed checkpoint artwork for {p['ident']}")
         result.append(
             {
@@ -327,7 +327,7 @@ def add_radio_hits(page, frame, groups, layer):
     import pymupdf
 
     from bleakrock_charts.cartography.aviation_symbols import channel_text
-    from bleakrock_charts.frequencies import mhz
+    from bleakrock_charts.uk import nav_mhz as mhz
 
     spans = defaultdict(set)
     flags = pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES
@@ -371,7 +371,7 @@ def add_radio_hits(page, frame, groups, layer):
         channel = channel_text(value) if primary["type"] == "VOR/DME" else ""
         token = number
         if layer == "ifr":
-            token = " ".join(filter(None, [number, ident, channel.removeprefix("Ch ")]))
+            token = " ".join(filter(None, [number, ident, channel]))
         # A chart includes other numbers (altitudes, courses and UNICOM).
         # Match the station's printed name immediately above its tuning row.
         # Ede's name and ident coincide, so verify their vertical order as well.
@@ -387,9 +387,10 @@ def add_radio_hits(page, frame, groups, layer):
         )
         main = title | tuning
         if layer == "vfr":
-            # The sectional prints channel (when present) and ID after the frequency.
+            # The chart prints the identifier, then any DME channel, after the
+            # frequency (UK AIP order).
             previous = tuning
-            for field in filter(None, [channel, ident]):
+            for field in filter(None, [ident, channel]):
                 previous = only(
                     [
                         rect
@@ -401,7 +402,8 @@ def add_radio_hits(page, frame, groups, layer):
                 )
                 main |= previous
         if lf:
-            lf_boxes = boxes(str(int(lf["frequency"])))
+            lf_text = str(int(lf["frequency"]))
+            lf_boxes = boxes(lf_text if layer == "vfr" else "NDB " + lf_text)
             if layer == "vfr":
                 other = only(
                     [

@@ -15,30 +15,29 @@ from PIL import Image, ImageFilter
 VFR = {
     "252421": "f6f3df",  # topography
     "24221d": "f6f3df",
-    "076390": "76d9ff",  # VOR / Victor
-    "86395e": "ff9bdb",  # airport / NDB
-    "9d629c": "edafff",  # visual checkpoint
+    "076390": "76d9ff",  # VOR, MEF, VRP
+    "86395e": "ff9bdb",  # aerodrome / NDB
     "337ca4": "91d8fa",
     "3986a7": "77caee",
     "55524a": "ffdfab",  # contours
     "4e6064": "819798",
     "8cbfd4": "183e55",
-    "bb4c90": "a13b7d",  # Class E floor vignettes
-    "467ca9": "3576a1",
-    "b1d6eb": "0d2c43",  # translucent Victor band
+    "1f4e9c": "9cc0ff",  # controlled airspace boundary
+    "5d86c9": "3c64a8",  # controlled airspace band
+    "5a6f9c": "a6b6e0",  # airway boundary
+    "8e9fc6": "4a5a85",  # airway band
     "fffef5": "0a1019",
     "fffdf2": "0a1019",
     "ffffff": "0a1019",
 }
 IFR = {
-    "231f20": "f2f3ef",  # Victor airway
+    "1d2d6e": "e8ecff",  # NATS navy: routes, navaids, IAP aerodromes
     "252421": "eff2f6",
-    "236e37": "71efad",  # instrument airport
-    "83603d": "ffc88e",  # other airport, LF/MF
+    "5b6aa3": "b8c4f5",  # other aerodromes
     "687eab": "91a8c5",
     "c1bfc0": "93aac2",
-    "cfc0b0": "dfc8b2",  # OROCA
-    "e4dcd2": "281a10",  # Class G
+    "a3acd3": "9aa5d4",  # area minimum altitude
+    "8e7fb8": "c3b5f0",  # CTR/CTA boundary
     "ffffff": "0b111c",
     "fffef5": "0b111c",
 }
@@ -71,14 +70,10 @@ RELIEF = {
     "b68f40": "673332",
 }
 COAST = {
-    "ffffff": "101925",
-    "fcfdfc": "081320",
-    "b8d3c3": "1f4640",
-    "c7dcd0": "183b39",
-    "d7e6dd": "112e30",
-    "e8f0eb": "0e222a",
+    "ffffff": "101925",  # land
+    "d5eaf7": "0b2238",  # sea
+    "6c9fcc": "264a6e",  # coastline
 }
-LF_AIRWAY = "ca9f7a"
 PLATE_BASE = {
     "ffffff": "000000",
     "d4ebf6": "003263",
@@ -147,7 +142,7 @@ def relief_filter(kind):
 
 def night_image(image, kind):
     if kind == "ifr":
-        # Each channel of the six discrete IFR coastal inks is unique.
+        # Each channel of the three discrete IFR coastal inks is unique.
         lut = list(range(256)) * 3
         for day, night in colors(COAST):
             for i, value in enumerate(day):
@@ -174,9 +169,7 @@ def night_stream(data, kind):
             if day == "48afdc":
                 logo = False
             return match[0]
-        if kind == "ifr" and day == "cfc0b0" and op == b"RG":
-            night = bytes.fromhex(LF_AIRWAY)
-        elif day in palette:
+        if day in palette:
             night = bytes.fromhex(palette[day])
         elif kind == "vfr" and max(rgb) > 140 and min(rgb) < 240:
             night = bytes(round(c) for c in sectional(*rgb))

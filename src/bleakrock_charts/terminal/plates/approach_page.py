@@ -18,6 +18,7 @@ from bleakrock_charts.terminal.plates.type import (
     TOP,
     L,
     R,
+    com,
     feet,
     footer,
     header,
@@ -29,12 +30,14 @@ from bleakrock_charts.terminal.plates.type import (
 
 LEFT, RIGHT = L, R
 WIDTH = RIGHT - LEFT
-# Jeppesen prints the United States transition altitude in the briefing strip
-# (legend p. 77 item 8). The departure plates print the same value.
-TRANS_ALT = "Trans alt: 18000′"
+# The UK AIP prints the transition altitude on every instrument chart. The
+# departure plates print the same value.
+TRANS_ALT = "TRANSITION ALT 18000"
 # Category A speeds of the published timing tables (terminal/ndb.py).
 GROUND_SPEEDS = (60, 75, 90)
-# TERPS maximum circling speeds (8260.3G Table 2-2-2), Jeppesen legend p. 83.
+# Maximum circling speeds of the procedure design (TERPS 8260.3G Table 2-2-2).
+# The circling areas were surveyed for these speeds, so the plates keep them
+# rather than the higher PANS-OPS category speeds.
 CATEGORY_KNOTS = {"A": 90, "B": 120, "C": 140, "D": 165}
 FT_PER_NM = 6076.12
 
@@ -148,13 +151,15 @@ def reference_elevation(p, end):
 
 
 def chart_missed(p):
-    """Missed approach text in Jeppesen form: "direct EDE NDB", "MTN VOR/DME".
+    """Missed approach text, UK AIP form: "direct EDE NDB", "MTN VOR/DME".
 
-    Jeppesen names a navaid by its identifier and type in the missed approach
-    text (El Monte VOR-A: "to PDZ VOR"); the frequency is on the plan view.
+    The navaid is named by identifier and type; its frequency is on the plan
+    view. Altitudes read "5000 ft", without a thousands comma.
     """
     text = p["missed"]["text"].replace("; hold", ". Hold")
-    text = re.sub(r"([\d,]+) ft\b", lambda m: feet(int(m[1].replace(",", ""))), text)
+    text = re.sub(
+        r"([\d,]+) ft\b", lambda m: feet(int(m[1].replace(",", ""))) + " ft", text
+    )
     text = re.sub(r"(?:[A-Z][a-z]+ )+NDB,? ([A-Z0-9]{2,3}) [\d.]+ kHz", r"\1 NDB", text)
     text = re.sub(r"(?:[A-Z][a-z]+ )+(VOR/DME|VOR) ([A-Z0-9]{2,3})\b", r"\2 \1", text)
     return re.sub(r"([A-Z0-9]+) R-(\d{3}) / ([\d.]+) DME", r"D\3 \1 R-\2", text)
@@ -223,7 +228,7 @@ def brief(c, a, g, p, msa):
     faf = next((f for f in p["fixes"] if f["role"] == "FAF"), None)
     comms = []
     if a.get("unicom_mhz"):
-        comms.append(("UNICOM", mhz(a["unicom_mhz"])))
+        comms.append((f"{a['name'].upper()} RADIO  A/G", com(a["unicom_mhz"])))
     top = TOP
     if comms:
         bottom = top - 19
@@ -255,12 +260,12 @@ def brief(c, a, g, p, msa):
     )
     keys, fix_alt, fix_height = fix_column(p, faf, elev)
     columns = [
-        (50, ["Final Apch Crs"], course(p["course_deg"]), None),
+        (50, ["Final Apch Track"], course(p["course_deg"]), None),
         (81, keys, feet(fix_alt) if fix_alt is not None else "No FAF", fix_height),
-        (70, ["MDA(H)"], "Refer to Minimums", None),
+        (70, ["OCA(H)"], "See OCA table", None),
         (
             end - LEFT - 254,
-            ["Apt Elev" if p["circling"] else "TDZE"],
+            ["AD ELEV" if p["circling"] else "THR ELEV"],
             feet(elev) if elev is not None else "N/E",
             None,
         ),
@@ -286,7 +291,7 @@ def brief(c, a, g, p, msa):
             )
         else:
             size = min(10.6, (w - 4) / stringWidth(value, BOLD, 1))
-            font = ITALIC if value == "Refer to Minimums" else BOLD
+            font = ITALIC if value == "See OCA table" else BOLD
             ink(
                 c,
                 x + w / 2,
@@ -302,14 +307,14 @@ def brief(c, a, g, p, msa):
         c,
         LEFT + 4,
         y - 9.4,
-        [("MISSED APCH:", BOLD), (chart_missed(p), REGULAR)],
+        [("MISSED APPROACH:", BOLD), (chart_missed(p), REGULAR)],
         end - LEFT - 8,
     )
     # Jeppesen legend p. 77 items 7-9: altimeter setting and transition
     # altitude on one ruled line, then the numbered procedure notes.
     y -= 3.4
     rule(c, LEFT, y, end, y)
-    ink(c, LEFT + 4, y - 7.9, "Alt Set: QNH", 7, REGULAR)
+    ink(c, LEFT + 4, y - 7.9, "ALTIMETER SETTING QNH", 7, REGULAR)
     ink(c, end - 4, y - 7.9, TRANS_ALT, 7, REGULAR, "right")
     y -= 10.4
     rule(c, LEFT, y, end, y, 0.4)
@@ -398,10 +403,10 @@ def draw_runway_block(c, p, interval, map_x, scale, base, sign):
 
 def runway_caption(c, p, end, center, base):
     """'Rwy 09 TDZE 984′' under the runway block of a straight-in profile."""
-    spans = [("Rwy " + p["runway"], BOLD, 6.1)]
+    spans = [("RWY " + p["runway"], BOLD, 6.1)]
     elev = reference_elevation(p, end)
     if elev is not None:
-        spans.append(("  TDZE " + feet(elev), REGULAR, 6.1))
+        spans.append(("  THR ELEV " + feet(elev), REGULAR, 6.1))
     total = sum(stringWidth(t, f, z) for t, f, z in spans)
     x = max(LEFT + 1, min(RIGHT - 1 - total, center - total / 2))
     for text, font, size in spans:
@@ -710,7 +715,7 @@ def profile(c, p, bottom, top, ends=()):
     if p["circling"]:
         elev = reference_elevation(p, None)
         if elev is not None:
-            caption = "Apt " + feet(elev)
+            caption = "AD " + feet(elev)
             margin = stringWidth(caption, REGULAR, 6.8) / 2 + 1
             label_x = x + sign * (margin + 2) if center is None else center
             if -margin - 20 < (label_x - x) * sign < margin + 2:
@@ -776,7 +781,7 @@ def minimums(c, p, end=None):
     top, mid, head = edges[:3]
     c.setLineWidth(0.65)
     c.rect(LEFT, bottom, WIDTH, top - bottom)
-    title = "CIRCLE-TO-LAND" if circle else "STRAIGHT-IN LANDING RWY " + p["runway"]
+    title = "CIRCLING  OCA (OCH)" if circle else f"{p['title']}  OCA (OCH)"
     ink(c, (LEFT + RIGHT) / 2, top - 7.6, title, 8.1, BOLD, "center")
     if circle:
         # The circling survey is expanded at MDA/TAS by terminal_approach.circle_min.
@@ -794,14 +799,14 @@ def minimums(c, p, end=None):
     for x in (x1, x2) if circle else (x2,):
         rule(c, x, bottom, x, mid)
     cat_center = (LEFT + (x1 if circle else x2)) / 2
-    ink(c, cat_center, mid - 6.8, "Cat", 6.9, REGULAR, "center")
+    ink(c, cat_center, mid - 6.8, "CAT", 6.9, REGULAR, "center")
     if circle:
-        ink(c, (x1 + x2) / 2, mid - 6.8, "Max Kts", 6.9, REGULAR, "center")
+        ink(c, (x1 + x2) / 2, mid - 6.8, "Max IAS kt", 6.9, REGULAR, "center")
     ink(
         c,
         (x2 + RIGHT) / 2,
         mid - 6.8,
-        "With Local Altimeter Setting    MDA(H) – Visibility (SM)",
+        "QNH  •  OCA (OCH) ft  –  minimum visibility",
         7.0,
         REGULAR,
         "center",
@@ -888,7 +893,12 @@ def conversion_rows(p):
     rows = []
     vda = charted_vda(p)
     if vda is not None:
-        rows.append((f"VDA {vda:.2f}°", [str(descent_rate(gs, vda)) for gs in speeds]))
+        rows.append(
+            (
+                f"Descent {vda:.2f}° ft/min",
+                [str(descent_rate(gs, vda)) for gs in speeds],
+            )
+        )
     timing = p.get("timed_map")
     if timing:
         distance = timing["distance_nm"]
@@ -901,7 +911,7 @@ def conversion_rows(p):
             )
         )
     if rows:
-        rows.insert(0, ("Gnd speed-Kts", [str(gs) for gs in speeds]))
+        rows.insert(0, ("GS kt", [str(gs) for gs in speeds]))
     return rows
 
 
@@ -922,8 +932,8 @@ def map_text(p):
 def lighting_text(p, end):
     """Lighting box lines (legend p. 82 item 5). No approach light credit."""
     if p["circling"] or end is None:
-        return ["Lighting –", "Refer to", "Airport Chart"]
-    lines = [f"Rwy {p['runway']}", "No ALS"]
+        return ["Lighting –", "see", "AD 2 chart"]
+    lines = [f"RWY {p['runway']}", "No ALS"]
     if end.get("papi"):
         lines.append("PAPI")
     return lines

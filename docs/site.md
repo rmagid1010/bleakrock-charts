@@ -41,7 +41,7 @@ These paths follow [https://riscfuture.github.io/bleakrock-charts/](https://risc
 | VFR reporting point | `/vp/vptcr/` or `/vp/vplnf/?chart=ifr` |
 | Intersection | `/fix/tavri/` (add `?chart=ifr` for the enroute sheet) |
 | Map point | `/point/?x=-10000&z=20000` (simulator metres) |
-| Flight plan on any address | `?route=APT:MTN+V11+VOR:BS+V15+APT:ESL` |
+| Flight plan on any address | `?route=APT:MTN+W11+VOR:BS+W15+APT:ESL` |
 | Flight plan with the FPL panel open | `?route=…&fpl=route`, `&fpl=navlog`, `&fpl=flight` or `&fpl=profile` |
 | Flight settings included in a copied link | `?route=…&fpl=flight&flight=…` |
 
@@ -62,7 +62,7 @@ Separate route elements with spaces. Fixes with no airway between them are flown
 | Airport, VOR or NDB | `APT:MTN`, `VOR:MTN`, `NDB:MTN` | Every Bleakrock airport shares its identifier with its NDB and sometimes a VOR. A bare `MTN` or `MORTON` is read as the airport at either end of the route and otherwise as the station type of the adjoining airway (VOR first when direct). The normalized route always shows the type. |
 | VFR reporting point | `VPTCR`, `VPLNF` | Search by name or code. Use the airport identifier for an airport checkpoint, such as `APT:CW`. |
 | Intersection | `TAVRI` | The four named airway fixes. |
-| Airway | `BS V13 OKN` | Expands to every fix on the airway between its neighbours. Two consecutive airways join at their shared fix. A turn the airway register marks N/E stays in the route with a warning. |
+| Airway | `BS W13 OKN` | Expands to every fix on the airway between its neighbours. Two consecutive airways join at their shared fix. A turn the airway register marks N/E stays in the route with a warning. |
 | Grid position | `N2.41W11.07` | Kilometres north or south and east or west of the simulator origin, as printed on the plates. |
 | VOR radial and distance | `OKN163027` | The FAA fix-radial-distance form: OKN R-163 at 27 NM. |
 
@@ -184,7 +184,7 @@ Run `python tools/export_overlay_data.py --ground path/to/ground.json --book pat
 
 ### Terrain profile
 
-Open **FPL → Profile** once the route contains two distinct positions. Try [Beggs to Sparks via V17](https://riscfuture.github.io/bleakrock-charts/ifr/?route=APT:BS+V17+APT:SPK&fpl=profile). Read from left to right in nautical miles and feet MSL. The magenta line follows the Navlog’s wind-adjusted climb, cruise and descent. White circles mark changes of phase. Move the pointer across the graph or use the arrow keys to compare flight altitude with the terrain and locate that point on the map. When the selected flight is infeasible, the graph keeps the terrain and shows the reason the flight path is unavailable.
+Open **FPL → Profile** once the route contains two distinct positions. Try [Beggs to Sparks via W17](https://riscfuture.github.io/bleakrock-charts/ifr/?route=APT:BS+W17+APT:SPK&fpl=profile). Read from left to right in nautical miles and feet MSL. The magenta line follows the Navlog’s wind-adjusted climb, cruise and descent. White circles mark changes of phase. Move the pointer across the graph or use the arrow keys to compare flight altitude with the terrain and locate that point on the map. When the selected flight is infeasible, the graph keeps the terrain and shows the reason the flight path is unavailable.
 
 Black dotted lines on the map bound a **0.5 NM wide corridor**, 0.25 NM either side of the track. The graph shows the highest ground across that width, using the sectional's elevation colors. A red X marks the first intersection of each encounter on both the graph and the route. A hill beside the centerline can trigger a warning. Gaps shorter than one terrain cell are treated as part of the same encounter. Switching tabs or closing FPL removes these map overlays.
 

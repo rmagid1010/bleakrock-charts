@@ -1,5 +1,7 @@
 # Reading the Deadstick sectional
 
+> **Presentation now follows UK CAA and NATS conventions.** This note records the FAA and Jeppesen references the series was first designed from. The design method still applies, but the printed symbols, units and number formats are described in [UK CAA and NATS chart conventions](UK-CAA-standards.md).
+
 The sectional depicts the 33 runway-equipped sites registered in World2. The examples below use the installed demo’s stock configuration, Steam build 27120041. Purchased upgrades can change what a player finds on arrival.
 
 ## Airports
@@ -36,9 +38,9 @@ The zero spoke stops at the airport silhouette and carries a filled, outward-poi
 
 ## Victor airways
 
-The sectional draws the published V11, V12, V13, V15, V16 and V17 centerlines. The 0.060-inch blue strip overprints terrain. A 7 pt condensed bold designator sits on the strip, and a 9 pt oblique outbound radial with an arrow sits just outside each terminal compass rose. Direct station legs carry whole nautical miles in a 0.010-inch outline. The Gulkana detail on the Anchorage sectional provides a printed reference for these colors, sizes and alignments. [FAA Chart Users’ Guide, VFR symbology p. 28](https://aeronav.faa.gov/user_guide/cug-complete_20260709.pdf#page=28) · [IAC 2 §3.9.4.7](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC2/IAC-2-21OCT2026-complete.pdf#page=102) · [IAC 2 Appendix 7, A-29](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC2/IAC-2-21OCT2026-complete.pdf#page=153) · [Anchorage sectional](https://aeronav.faa.gov/visual/10-29-2026/PDFs/Anchorage.pdf)
+The sectional draws the published W11, W12, W13, W15, W16 and W17 centerlines. The 0.060-inch blue strip overprints terrain. A 7 pt condensed bold designator sits on the strip, and a 9 pt oblique outbound radial with an arrow sits just outside each terminal compass rose. Direct station legs carry whole nautical miles in a 0.010-inch outline. The Gulkana detail on the Anchorage sectional provides a printed reference for these colors, sizes and alignments. [FAA Chart Users’ Guide, VFR symbology p. 28](https://aeronav.faa.gov/user_guide/cug-complete_20260709.pdf#page=28) · [IAC 2 §3.9.4.7](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC2/IAC-2-21OCT2026-complete.pdf#page=102) · [IAC 2 Appendix 7, A-29](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC2/IAC-2-21OCT2026-complete.pdf#page=153) · [Anchorage sectional](https://aeronav.faa.gov/visual/10-29-2026/PDFs/Anchorage.pdf)
 
-At the three course changes, two fine arrows point toward the defining VORs and the fix name appears in 6 pt bold oblique. V16 runs straight past LUMIR, which the IFR sheet identifies for its change of MEA. The broad Class E feathering on the sectional continues to show the airspace floor. It follows the airway area, so the outside of each airway bend is a mitred corner and each airway end is rounded. The centerline strips themselves are unchanged.
+At the three course changes, two fine arrows point toward the defining VORs and the fix name appears in 6 pt bold oblique. W16 runs straight past LUMIR, which the IFR sheet identifies for its change of MEA. The broad Class E feathering on the sectional continues to show the airspace floor. It follows the airway area, so the outside of each airway bend is a mitred corner and each airway end is rounded. The centerline strips themselves are unchanged.
 
 ## Source fields
 

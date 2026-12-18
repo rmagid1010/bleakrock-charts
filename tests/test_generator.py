@@ -14,12 +14,12 @@ from bleakrock_charts.terminal.fix_names import assign_fix_names
 
 def test_stock_airways_preserve_priority_and_define_cross_radials():
     routes = {route.ident: route for route in AIRWAYS.station_routes}
-    assert routes["V11"].alignments == (
+    assert routes["W11"].alignments == (
         ("Beggs", "Morton", "Oakden"),
         ("Beggs", "Oakden"),
     )
     crossing = next(
-        route for route in AIRWAYS.intersection_routes if route.ident == "V16"
+        route for route in AIRWAYS.intersection_routes if route.ident == "W16"
     )
     assert crossing.fix == "NORVA"
     assert crossing.stations == ("Oakden", "Sparks")

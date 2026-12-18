@@ -1,19 +1,21 @@
 # Bleakrock low-altitude routes and minima
 
+> **Presentation now follows UK CAA and NATS conventions.** This note records the FAA and Jeppesen references the series was first designed from. The design method still applies, but the printed symbols, units and number formats are described in [UK CAA and NATS chart conventions](UK-CAA-standards.md).
+
 **Simulation use only.** The ten airways below link radio stations from Deadstick build 27120041. Their names, courses, changeover points and minimum altitudes are chart designs. All 22 published fix-to-fix segments and all same-airway through-turns in both directions have numerical clearance below 18,000 ft MSL. The generator tests the candidate route against native terrain and radio coverage before drawing it or its airspace. It tries the listed alternative if a leg or through-turn fails. The register identifies restricted transfers between different airways.
 
 ## Route directory
 
-Distances in this table are summed from unrounded game coordinates. The sequence gives the direction in which the route was defined. Route segments can be read in either direction. A7 and G16 share Cole, B9 and G16 meet at Crowe, and B9 and R18 meet at Fisher. Oakden joins V11, V12, A7 and R18. Beggs connects V11 to V15.
+Distances in this table are summed from unrounded game coordinates. The sequence gives the direction in which the route was defined. Route segments can be read in either direction. A7 and G16 share Cole, B9 and G16 meet at Crowe, and B9 and R18 meet at Fisher. Oakden joins W11, W12, A7 and R18. Beggs connects W11 to W15.
 
 | Route | Station sequence | Total NM | Segments with minima |
 | --- | --- | ---: | ---: |
-| V12 Cross-Island | Oakden · Eastell | 35.85 | 1 of 1 |
-| V11 Western Trunk | Beggs · Morton · Oakden | 57.85 | 2 of 2 |
-| V15 East Coast Connector | Beggs · Eastell | 24.01 | 1 of 1 |
-| V13 Western Shortcut | Beggs · TAVRI · Oakden | 43.33 | 2 of 2 |
-| V16 Northern Crossing | Oakden · NORVA · LUMIR · Sparks | 57.43 | 3 of 3 |
-| V17 Sparks Crossing | Beggs · KELVO · Sparks | 58.79 | 2 of 2 |
+| W12 Cross-Island | Oakden · Eastell | 35.85 | 1 of 1 |
+| W11 Western Trunk | Beggs · Morton · Oakden | 57.85 | 2 of 2 |
+| W15 East Coast Connector | Beggs · Eastell | 24.01 | 1 of 1 |
+| W13 Western Shortcut | Beggs · TAVRI · Oakden | 43.33 | 2 of 2 |
+| W16 Northern Crossing | Oakden · NORVA · LUMIR · Sparks | 57.43 | 3 of 3 |
+| W17 Sparks Crossing | Beggs · KELVO · Sparks | 58.79 | 2 of 2 |
 | A7 Western Valleys | Cole · Boyce · Ball · Oakden | 31.93 | 3 of 3 |
 | B9 Central Valleys | Crowe · Nutting · Fisher · Oxland | 31.98 | 3 of 3 |
 | G16 Southern Crossing | Cole · Tinman · Crowe | 24.32 | 2 of 2 |
@@ -27,11 +29,11 @@ The altitude applies between the named radio fixes. The fix restrictions apply i
 
 | Segment toward Sparks | NM | MEA / MOCA | Fix restriction toward Sparks |
 | --- | ---: | ---: | --- |
-| V16 Oakden–NORVA | 18.5 | 15,200 | |
-| V16 NORVA–LUMIR | 26.9 | 15,200 | |
-| V16 LUMIR–Sparks | 12.0 | 16,000 / 15,600 | No higher MCA at LUMIR |
-| V17 Beggs–KELVO | 43.0 | 11,300 | |
-| V17 KELVO–Sparks | 15.8 | 16,000 | KELVO MTA 16,100 |
+| W16 Oakden–NORVA | 18.5 | 15,200 | |
+| W16 NORVA–LUMIR | 26.9 | 15,200 | |
+| W16 LUMIR–Sparks | 12.0 | 16,000 / 15,600 | No higher MCA at LUMIR |
+| W17 Beggs–KELVO | 43.0 | 11,300 | |
+| W17 KELVO–Sparks | 15.8 | 16,000 | KELVO MTA 16,100 |
 
 <a id="half-width-island-comparison"></a>
 
@@ -41,7 +43,7 @@ The published simulator corridors have a 2 NM primary and 3 NM outer half-width.
 
 The design retains the full intersection displacement area, directional turns and original vertical allowances. Bend and change-of-altitude fixes use two radials. The error areas include ±4.5° tracking and ±3.6° crossing error, and for accepted DME fix makeups, slant range, whole-mile display rounding and the greater of 0.5 NM or 3% range error. The DME term assumes the pilot reads the in-game DME to whole nautical miles: the range arcs are centred on the fix distance rounded to the nearest mile. Whether the cockpit DME shows whole miles or tenths has not been confirmed in the game code. Defining signals are tested across the displaced fix at both adjoining MEAs. [FAA intersection fix displacement, ¶2-9-6](https://www.faa.gov/documentLibrary/media/Order/Order_8260.3G.pdf#page=112) · [DME error, ¶2-9-7.b](https://www.faa.gov/documentLibrary/media/Order/Order_8260.3G.pdf#page=113) · [Crossing altitudes, §14-3-1](https://www.faa.gov/documentLibrary/media/Order/Order_8260.3G.pdf#page=364)
 
-The v1.2.0 corridor revision lowered five Victor leg altitudes from v1.1.0. V11 Beggs–Morton went from 8,200 to 7,400, V15 Beggs–Eastell from 13,500 to 9,900, V17 Beggs–KELVO from 12,000 to 11,300, V17 KELVO–Sparks from 16,600 to 16,000 and V16 LUMIR–Sparks from 16,600 to 15,600. In v1.4.0 the full-width airspace floor raises the MEAs to 7,600 on V11 Beggs–Morton, 12,600 on V15 and 16,000 on V16 LUMIR–Sparks. V11 retains the Morton connection used by terminal procedures. A newly feasible direct Beggs–Oakden candidate would bypass that connection at 16,600 ft. The published V11 routing peaks at 10,000 ft. Near Sparks a 13,232 ft registered coarse terrain maximum controls both final airway legs into Sparks. It receives a 1,000 ft coarse-data allowance, 300 ft obstacle allowance and the applicable secondary clearance on each track.
+The v1.2.0 corridor revision lowered five Victor leg altitudes from v1.1.0. W11 Beggs–Morton went from 8,200 to 7,400, W15 Beggs–Eastell from 13,500 to 9,900, W17 Beggs–KELVO from 12,000 to 11,300, W17 KELVO–Sparks from 16,600 to 16,000 and W16 LUMIR–Sparks from 16,600 to 15,600. In v1.4.0 the full-width airspace floor raises the MEAs to 7,600 on W11 Beggs–Morton, 12,600 on W15 and 16,000 on W16 LUMIR–Sparks. W11 retains the Morton connection used by terminal procedures. A newly feasible direct Beggs–Oakden candidate would bypass that connection at 16,600 ft. The published W11 routing peaks at 10,000 ft. Near Sparks a 13,232 ft registered coarse terrain maximum controls both final airway legs into Sparks. It receives a 1,000 ft coarse-data allowance, 300 ft obstacle allowance and the applicable secondary clearance on each track.
 
 ### What the radio can identify
 
@@ -51,13 +53,13 @@ The Alaska L-2 PDF has 1.44-point Victor centerlines and 4.32-point LF/MF bands.
 
 On the low-enroute sheet, the station name is centered inside a transparent rounded box with a continuous 0.007-inch rule. The tuning line and stacked Morse identifier sit beneath the name. The LF frequency has its own brown line in a common box. A hexagon in a square identifies a VOR/DME. On the sectional, its type instead interrupts the top border of the co-located facility box. Each Morse letter has one row, with uniform dots and three-unit dashes. [IAC 1, VOR/DME example](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC1/IAC-1-16OCT2026-complete.pdf#page=91) · [IAC 2, Appendix 6](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC2/IAC-2-21OCT2026-complete.pdf#page=147)
 
-The Alaska L-1 chart near KATAT and FORAT shows names at the triangle and makeup arrows or mileage flags along the relevant route. The chart follows IAC 1 figures 3.189–3.192. On V16 the SPK arrow at LUMIR uses adjacent mileage. At NORVA, the D-shaped 39 flag gives total distance from SPK past LUMIR. The off-route ESL radial runs to LUMIR and carries its course on the line. Opposed T bars mark changes of MEA. [IAC 1, chapter 3, §§3.7.9.1.3.1–2](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC1/IAC-1-16OCT2026-complete.pdf) · [FAA Chart Users’ Guide, enroute symbols](https://aeronav.faa.gov/user_guide/cug-complete_20260709.pdf#page=80)
+The Alaska L-1 chart near KATAT and FORAT shows names at the triangle and makeup arrows or mileage flags along the relevant route. The chart follows IAC 1 figures 3.189–3.192. On W16 the SPK arrow at LUMIR uses adjacent mileage. At NORVA, the D-shaped 39 flag gives total distance from SPK past LUMIR. The off-route ESL radial runs to LUMIR and carries its course on the line. Opposed T bars mark changes of MEA. [IAC 1, chapter 3, §§3.7.9.1.3.1–2](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC1/IAC-1-16OCT2026-complete.pdf) · [FAA Chart Users’ Guide, enroute symbols](https://aeronav.faa.gov/user_guide/cug-complete_20260709.pdf#page=80)
 
 ## Numeric coverage around Sparks
 
 Two installed scenes, GameplayTestScene and PlaytestScenarios, preserve MapGenerator maxima from a 32 m sampling grid. A record represents roughly 9.3 by 9.25 km. The extractor reverses the game's graticule-label rounding and removes the 300 ft already added to the display figure. The two tables independently match the four-metre World2 terrain maxima in 95 and 100 fully covered cells. The correlations exceed 0.999 and the largest measured underestimates are 179 and 367 ft. Outside the native tiles the evaluator uses the highest available registered cell value, adds a 1,000 ft sampling allowance, then applies the usual obstacle allowance and mountainous clearance. Each assessment square takes the maximum of every coarse cell it intersects. The allowance is a scenario estimate. The exact controlling summit height and position outside the native survey remain uncertain.
 
-The 8.68 NM NDB termination footprint at Sparks alone reaches about 20,300 ft under that model. A different inbound bearing cannot remove the high terrain from that footprint. The narrower Victor protection allows the V16 and V17 alignments to pass. All colored routes use station-to-station NDB courses. [8260.3G, ¶14-5-1 LF airways or routes](https://www.faa.gov/documentLibrary/media/Order/Order_8260.3G.pdf#page=369)
+The 8.68 NM NDB termination footprint at Sparks alone reaches about 20,300 ft under that model. A different inbound bearing cannot remove the high terrain from that footprint. The narrower Victor protection allows the W16 and W17 alignments to pass. All colored routes use station-to-station NDB courses. [8260.3G, ¶14-5-1 LF airways or routes](https://www.faa.gov/documentLibrary/media/Order/Order_8260.3G.pdf#page=369)
 
 ## How a straight leg receives its altitude
 
@@ -87,7 +89,7 @@ The sheet follows the FAA Chart Users' Guide (CUG) IFR enroute section and IAC 1
 - **Text and roses.** No label text is placed inside a compass rose (IAC 1 §3.7.4.5). Airport data for a field at a VOR therefore sits just outside the rose.
 - **Leaders.** IAC 1 §3.2.1 permits leader lines with arrows. A Bleakrock label leader is a 0.36 pt dashed line in the label's colour with a small solid arrowhead at the symbol. It is finer than the 0.504 pt (.007 in.) radials and NAVAID pointers, so it cannot read as a radial. Placement penalises a leader that crosses an airway, a symbol, another label or another station's rose, and one within 20° of a radial or north arrow leaving a nearby station. Positions next to the symbol are tried first.
 - **NAVAIDs.** The enroute VOR and VOR/DME symbols have no centre dot. A VOR/DME box reads frequency, identifier, DME channel and Morse, e.g. `112.75  OKN  74(Y)`. The channel comes from the ICAO/FAA VHF pairing, never underlined, with `(Y)` for a Y-mode channel. Each NDB has a brown .010 in. north arrow from its centre to game-grid north, except an NDB inside a VOR rose, where the rose's arrow serves. Where an airport ring and NDB dots share a site, the dots under the ring are omitted. [IAC 1 §§3.7.4.4, 3.7.4.6.2, 3.7.4.7.2](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC1/IAC-1-16OCT2026-complete.pdf#page=86)
-- **MCA and MTA.** The X flag sits on top of the fix or NAVAID symbol in the airway's colour, one flag per colour. It is turned away from north arrows, radials and off-route radials. An MCA is printed as route, altitude and grid direction of flight, e.g. `V15 8700NE`. Routes of one family that share altitude and direction are consolidated (`V11-15 8700NE`). Where the assessment gives different MCAs for one outbound route and direction from different inbound routes, the chart gives the highest. The register keeps each transition's value. An MTA is printed as `V11 S to V15 NE 9600`. At a fix the notes are centred below the fix name, and an MCA needs no heading unless an MTA is also present. At a NAVAID the notes are printed beside the facility box under `MCA` and `MTA` headings. `RESTRICTED TRANSFERS` is black. [IAC 1 §3.7.8.3.7 and Appendix 49](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC1/IAC-1-16OCT2026-complete.pdf#page=124)
+- **MCA and MTA.** The X flag sits on top of the fix or NAVAID symbol in the airway's colour, one flag per colour. It is turned away from north arrows, radials and off-route radials. An MCA is printed as route, altitude and grid direction of flight, e.g. `W15 8700NE`. Routes of one family that share altitude and direction are consolidated (`W11-15 8700NE`). Where the assessment gives different MCAs for one outbound route and direction from different inbound routes, the chart gives the highest. The register keeps each transition's value. An MTA is printed as `W11 S to W15 NE 9600`. At a fix the notes are centred below the fix name, and an MCA needs no heading unless an MTA is also present. At a NAVAID the notes are printed beside the facility box under `MCA` and `MTA` headings. `RESTRICTED TRANSFERS` is black. [IAC 1 §3.7.8.3.7 and Appendix 49](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC1/IAC-1-16OCT2026-complete.pdf#page=124)
 - **T bars.** Opposed bars in the airway colour mark a change in the *charted* MEA or MOCA. A MOCA that the publication rule above leaves off the chart does not trigger them.
 - **OROCA.** Each lettered 10 NM grid square carries an off-route obstruction clearance altitude in large screened numerals, thousands with a superior hundreds digit. It is the highest terrain plus the 300 ft allowance, or the highest built obstruction, within the square and 4 NM beyond, plus the 2,000 ft mountainous buffer, rounded up to 100 ft. Squares whose surroundings include unmeasured terrain, and open water without obstructions, have none. OROCAs are not assessed for radio reception. The terrain comes from the native closed-cell maxima. A cache without them prints no OROCA, because the display grid can miss a summit. [CUG p. 71](https://aeronav.faa.gov/user_guide/cug-complete_20260709.pdf#page=71)
 - **Legend.** Airports, radio facilities, airways and fixes (identifier plaques, mileage box, fix triangle, DME arrows, T bar, MCA/MTA flag), airspace and OROCA have their own samples, drawn by the same functions as the chart.

@@ -180,14 +180,14 @@ def test_alt_set_line_and_numbered_notes_are_inside_the_strip(tmp_path):
     notes = ap.procedure_notes(ground(), p)
     assert notes[0] == "Current local QNH required."
     assert any(n.startswith("Cross BC (506 kHz) inbound") for n in notes)
-    assert any("MTN VOR/DME (114.5) required" in n for n in notes)
+    assert any("MTN VOR/DME (114.50) required" in n for n in notes)
     c = Canvas(str(tmp_path / "strip.pdf"), pagesize=(W, H))
     bottom = ap.brief(c, airport(), ground(), p, MSA)
     c.save()
     page = pymupdf.open(tmp_path / "strip.pdf")[0]
     text = dict(lines(page))
-    assert any(t.startswith("Alt Set: QNH") for t in text)
-    assert "Trans alt: 18000′" in text
+    assert "ALTIMETER SETTING QNH" in text
+    assert "TRANSITION ALT 18000" in text
     numbered = [t for t in text if t.startswith("1. ")]
     assert numbered
     for line in page.get_text("dict")["blocks"]:
@@ -228,13 +228,13 @@ def test_descent_rates_match_the_jeppesen_table():
 def test_vda_row_and_tch_replace_free_standing_descent_note(tmp_path):
     p = straight_in()
     rows = ap.conversion_rows(p)
-    assert rows[0] == ("Gnd speed-Kts", ["60", "75", "90"])
+    assert rows[0] == ("GS kt", ["60", "75", "90"])
     rate = [str(ap.descent_rate(gs, 3.0)) for gs in (60, 75, 90)]
-    assert rows[1] == ("VDA 3.00°", rate)
+    assert rows[1] == ("Descent 3.00° ft/min", rate)
     text = render(tmp_path, [p])[0].get_text()
     assert "Descent angle" not in text
-    assert "TCH 40′" in text
-    assert "TDZE 984′" in text
+    assert "TCH 40" in text
+    assert "RWY 09  THR ELEV 984" in text
 
 
 def test_vda_omitted_when_not_charted():
@@ -276,11 +276,11 @@ def test_profile_bolds_faf_altitude_only(tmp_path):
         s
         for _, spans in lines(page)
         for s in spans
-        if s["text"] in ("3000′", "1500′") and abs(s["size"] - 8.4) < 0.05
+        if s["text"] in ("3000", "1500") and abs(s["size"] - 8.4) < 0.05
     ]
     fonts = {s["text"]: s["font"] for s in profile}
-    assert "Bold" in fonts["3000′"]
-    assert "Bold" not in fonts["1500′"]
+    assert "Bold" in fonts["3000"]
+    assert "Bold" not in fonts["1500"]
 
 
 # --- Finding 13/14: transition annotations -----------------------------------
@@ -289,12 +289,12 @@ def test_profile_bolds_faf_altitude_only(tmp_path):
 def test_transition_reads_course_distance_altitude(tmp_path):
     page = render(tmp_path, [straight_in()])[0]
     texts = [t for t, _ in lines(page)]
-    assert any(re.fullmatch(r"090°\s+5\.0\s+6000′", t.strip()) for t in texts)
+    assert any(re.fullmatch(r"090°\s+5\.0\s+6000", t.strip()) for t in texts)
 
 
 def test_distances_round_half_up_consistently():
     leg = {"distance_nm": 16.95, "altitude_ft": 7100}
-    assert plan_view.transition_text(leg) == "17.0  7100′"
+    assert plan_view.transition_text(leg) == "17.0  7100"
     assert ap.tenths(16.95) == "17.0"
 
 
@@ -346,7 +346,7 @@ def test_minimums_list_each_category(tmp_path):
 def test_missed_icons_include_hold_fix_and_lighting_box(tmp_path):
     text = render(tmp_path, [straight_in(), circling_timed()])
     assert "No ALS" in text[0].get_text()
-    assert "Airport Chart" in text[1].get_text()
+    assert "AD 2 chart" in text[1].get_text()
     assert ap.hold_fix_text(straight_in()) == "MTN"
     p = straight_in()
     p["missed"]["hold"] = p["missed"]["hold"] | {"fix": "D18.9", "facility": "BS"}

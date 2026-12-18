@@ -1,47 +1,67 @@
-"""Sectional VFR checkpoints and collocated VFR waypoints (CUG p. 33)."""
+"""Visual reference points (VRPs) in the CAA style.
+
+The CAA depicts a VRP on its 1:250 000 and 1:500 000 VFR charts "by a blue
+box surrounding the name which is linked to the location identified by a
+cross within a circle" (CAA, VRP policy). The five-letter designator of the
+UK AIP (ENR 4.4 style, VPxxx) is lettered below the name inside the box. A
+VRP at an aerodrome uses the aerodrome symbol itself: its name is boxed.
+"""
+
+import math
 
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from bleakrock_charts.cartography.drawing import (
-    INK,
+    BLUE,
     Label,
     fill,
-    intersects,
     line,
+    stroke,
     text,
 )
 
-PURPLE = "#9d629c"
+VRP_INK = BLUE
 SIZE = 6.5
 FACE = "Helvetica-Bold"
-SQUEEZE = 0.73
-CODE_FACE = "Helvetica-BoldOblique"
+SQUEEZE = 0.78
+CODE_FACE = "Helvetica"
+CODE_SIZE = 5.6
+MARK_RADIUS = 2.4
+BOX_PAD = 1.3
+BOX_RULE = 0.6
 
 
-def flag(c, x, y, dx=4, dy=16):
-    """Thin staff with a two-lobed waving pennant, in printed points."""
-    a, b = x + dx, y + dy
-    line(c, x, y, a, b, PURPLE, 0.32)
-    path = c.beginPath()
-    path.moveTo(a, b)
-    path.curveTo(a + 3, b + 1.1, a + 5, b - 4.4, a + 9.5, b - 3.4)
-    path.curveTo(a + 5.6, b - 7.3, a + 2, b - 2.2, a - 3.5 * dx / dy, b - 3.5)
-    path.close()
-    fill(c, PURPLE)
-    c.drawPath(path, fill=1, stroke=0)
+def vrp_mark(c, x, y, r=MARK_RADIUS, ink=VRP_INK):
+    """Cross within a circle on the reference point itself."""
+    c.saveState()
+    fill(c, "#ffffff")
+    stroke(c, ink, 0.6)
+    c.circle(x, y, r, stroke=1, fill=1)
+    line(c, x - r, y, x + r, y, ink, 0.5)
+    line(c, x, y - r, x, y + r, ink, 0.5)
+    c.restoreState()
 
 
 def caption(c, x, y, name, ident):
-    """Centre the name, underline and parenthesised identifier as one group."""
-    for i, word in enumerate(reversed(name.split("\n"))):
-        w = stringWidth(word, FACE, SIZE) * SQUEEZE
+    """The boxed name, with the designator below it, centred on x."""
+    words = name.split("\n")
+    width = max(stringWidth(w, FACE, SIZE) * SQUEEZE for w in words)
+    width = max(width, stringWidth(ident, CODE_FACE, CODE_SIZE)) + 2 * BOX_PAD
+    height = 7 * len(words) + CODE_SIZE + 2 * BOX_PAD
+    c.saveState()
+    fill(c, "#ffffff")
+    c.setFillAlpha(0.82)
+    stroke(c, VRP_INK, BOX_RULE)
+    c.rect(x - width / 2, y, width, height, stroke=1, fill=1)
+    c.restoreState()
+    for i, word in enumerate(reversed(words)):
         c.saveState()
-        c.translate(x, y + 7 * i)
+        c.translate(x, y + BOX_PAD + CODE_SIZE + 0.9 + 7 * i)
         c.scale(SQUEEZE, 1)
-        text(c, 0, 8, word, SIZE, INK, FACE, "center", 0.85)
+        text(c, 0, 0, word, SIZE, VRP_INK, FACE, "center")
         c.restoreState()
-        line(c, x - w / 2, y + 6.7 + 7 * i, x + w / 2, y + 6.7 + 7 * i, INK, 0.72)
-    text(c, x, y, f"({ident})", SIZE, INK, CODE_FACE, "center", 0.85)
+    text(c, x, y + BOX_PAD + 0.4, ident, CODE_SIZE, VRP_INK, CODE_FACE, "center")
+    return width, height
 
 
 def hit(point, mp, x0, y0, x1, y1):
@@ -65,35 +85,45 @@ class CheckpointLabel(Label):
         self.name = point["name"].upper()
         if point["ident"] in {"VPGMF", "VPTCR", "VPFLK"}:
             self.name = self.name.replace(" ", "\n")
-        # Extra positions inside or alongside crowded compass roses. Offsets
-        # are from the landmark to the lower left of its text in print points.
-        self.preferred = {
-            "VPTCR": [(-30.5, -43.5), (-30.5, -44), (3, -44)],
-            "VPJLT": [(-33, 18), (-31, 19), (-29, 20), (-32, 22)],
-            "VPFLK": [(19.5, 11), (19.5, 12)],
-            "VPVGL": [(10, -10)],
-            "VPGMF": [(-14.5, -39.5), (-14, -40)],
-        }.get(point["ident"], [])
+        self.anchor = (x, y)
         super().__init__(
             x,
             y,
-            [(self.name, SIZE, INK, FACE)],
+            [(self.name, SIZE, VRP_INK, FACE)],
             priority=70,
             required=True,
-            nearby_offsets=(0, 2, 4, 7, 10, 13, 17, 21),
-            gap=4,
+            nearby_offsets=(0, 3, 6, 10, 14, 19, 25),
+            gap=5,
             pad=0,
+            leader=False,
         )
 
     def dimensions(self):
-        names = self.name.split("\n")
-        return 1 + max(
-            *(stringWidth(word, FACE, SIZE) * SQUEEZE for word in names),
-            stringWidth(f"({self.point['ident']})", CODE_FACE, SIZE),
-        ), 15.5 + 7 * (len(names) - 1)
+        words = self.name.split("\n")
+        width = max(stringWidth(w, FACE, SIZE) * SQUEEZE for w in words)
+        width = max(width, stringWidth(self.point["ident"], CODE_FACE, CODE_SIZE))
+        return width + 2 * BOX_PAD + 1, 7 * len(words) + CODE_SIZE + 2 * BOX_PAD + 1
 
     def paint(self, c, x, y, w, h):
-        caption(c, x + w / 2, y + 1.3, self.name, self.point["ident"])
+        bw, bh = caption(c, x + w / 2, y + 0.5, self.name, self.point["ident"])
+        # The link runs from the nearest box edge to the circle's rim.
+        ax, ay = c.absolutePosition(0, 0)
+        px, py = self.anchor[0] - ax, self.anchor[1] - ay
+        left, bottom = x + w / 2 - bw / 2, y + 0.5
+        qx = min(max(px, left), left + bw)
+        qy = min(max(py, bottom), bottom + bh)
+        dist = math.hypot(qx - px, qy - py)
+        if dist > MARK_RADIUS + 0.8:
+            ux, uy = (qx - px) / dist, (qy - py) / dist
+            line(
+                c,
+                px + ux * MARK_RADIUS,
+                py + uy * MARK_RADIUS,
+                qx,
+                qy,
+                VRP_INK,
+                0.5,
+            )
         hit(
             self.point,
             self.mp,
@@ -103,43 +133,18 @@ class CheckpointLabel(Label):
 
 
 def checkpoints(c, mp, points, labels):
-    """Reserve the actual staff and pennant before placing facility text."""
+    """Mark each VRP, then queue its boxed name for placement nearby.
+
+    A VRP at an aerodrome is identified by the aerodrome symbol; the airport
+    label boxes its name instead (see aviation_symbols).
+    """
     for point in points:
         x, y = mp.point(point["x"], point["z"])
-        is_field = point["kind"] == "Airport"
-        # Draw through the airport clip so the staff ends at the symbol outline.
-        offset = {
-            "Settlement": 1.8,
-            "Mine": 1.2,
-            "Fire tower": 2,
-            "Lighthouse": 1.5,
-            "River bend": 0,
-            "Summit": 0.85,
-            "Airport": 0,
-        }.get(point["kind"], 1.4)
-        y0 = y + offset
-        rise = 22 if is_field else 16
-
-        def position(dx):
-            a, b = x + dx, y0 + rise
-            head = (a - 1.5, b - 6, a + 10, b + 1.3)
-            blocks = [head]
-            for step in range(8 if is_field else 2, rise, 2):
-                u = x + dx * step / rise
-                blocks.append((u - 1, y0 + step - 1, u + 1, y0 + step + 1))
-            cost = sum(
-                10 if box == head else 1
-                for box in blocks
-                for other in labels.used
-                if intersects(box, other)
-            )
-            return cost, blocks
-
-        dx = min((5, -4, 8, -8, 2, -12, 12), key=lambda v: position(v)[0])
-        _, blocks = position(dx)
-        flag(c, x, y0, dx, rise)
-        labels.used.extend(blocks)
-        hit(point, mp, *blocks[0])
-        hit(point, mp, min(x, x + dx) - 1.5, y0 - 1, max(x, x + dx) + 1.5, y0 + rise)
-        if not is_field:
-            labels.items.append(CheckpointLabel(mp, point, x, y))
+        if point["kind"] == "Airport":
+            continue
+        vrp_mark(c, x, y)
+        box = (x - MARK_RADIUS - 0.6, y - MARK_RADIUS - 0.6)
+        box += (x + MARK_RADIUS + 0.6, y + MARK_RADIUS + 0.6)
+        labels.used.append(box)
+        hit(point, mp, *box)
+        labels.items.append(CheckpointLabel(mp, point, x, y))

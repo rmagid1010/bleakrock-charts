@@ -499,12 +499,12 @@ def scale_bar_values(longest_pt, scale_pt_per_m, metres_per_unit, min_gap_pt=17)
 
 
 def _scale_bars(c, x0, y0, longest, scale):
-    """Separate graduated Feet and Meters bars sharing a zero (legend item 29)."""
+    """Separate graduated Feet and Metres bars sharing a zero (legend item 29)."""
     c.saveState()
-    label_w = stringWidth("Meters", REGULAR, 5.4) + 3
+    label_w = stringWidth("Metres", REGULAR, 5.4) + 3
     zero = x0 + label_w
     extent = []
-    for row, (name, unit) in enumerate((("Meters", 1.0), ("Feet", 0.3048))):
+    for row, (name, unit) in enumerate((("Metres", 1.0), ("Feet", 0.3048))):
         step, count = scale_bar_values(longest - label_w, scale, unit)
         base = y0 + row * 11
         length = step * count * unit * scale
@@ -689,7 +689,8 @@ def draw_ground(c, rect, airport, ground):
             angle -= 180
         if angle <= -90:
             angle += 180
-        label = f"{feet(r['length_m'] / 0.3048)} × {feet(r['width_m'] / 0.3048)}"
+        # UK AIP aerodrome charts give runway dimensions in metres.
+        label = f"{round(r['length_m'])} × {round(r['width_m'])} m"
         offsets = (7, -7, 11, -11, 15, -15)
         fractions = (0.4, 0.6, 0.28, 0.72, 0.2, 0.8, 0.5)
         for fraction, offset in ((f, o) for o in offsets for f in fractions):
@@ -738,7 +739,7 @@ def draw_ground(c, rect, airport, ground):
             ee = e.get("pavement_threshold_ft")
             if ee is None:
                 ee = e["elevation_ft"]
-            along_labels.append(("Elev " + feet(ee), (qx, qy), spots))
+            along_labels.append(("THR " + feet(ee), (qx, qy), spots))
     for msg, where, spots in along_labels:
         _pick_label(c, msg, where, layout, spots, size=5.8)
     obstructions = []

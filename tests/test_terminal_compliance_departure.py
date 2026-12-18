@@ -292,7 +292,7 @@ def test_multiple_obstacles_use_beginning_extending_and_up_to(tmp_path):
 def _vcoa_parts():
     site = {"name": "Testfield"}
     station = {"ident": "MTN", "family": "VOR"}
-    ex = {"airway": "V11", "toward": "OKN"}
+    ex = {"airway": "W11", "toward": "OKN"}
     return site, station, ex
 
 
@@ -304,7 +304,7 @@ def test_vcoa_route_text_follows_8260_46k():
         "CLIMB IN VISUAL CONDITIONS TO CROSS TF NDB EASTBOUND AT OR ABOVE 5000, "
         "THEN DIRECT MTN VOR/DME."
     )
-    assert text[2] == "CROSS MTN VOR/DME AT OR ABOVE 6200, THEN ON V11 TO OKN."
+    assert text[2] == "CROSS MTN VOR/DME AT OR ABOVE 6200, THEN ON W11 TO OKN."
     assert "DO NOT EXCEED 120 KIAS UNTIL TF NDB." in text[3]
 
 
@@ -313,7 +313,7 @@ def test_vcoa_overhead_airway_text():
     text = _vcoa_text(site, "TF", "VOR", station, ex, 8100, 8100, 28, 2.5, True)
     assert text[1] == (
         "CLIMB IN VISUAL CONDITIONS TO CROSS TF VOR/DME NORTHEASTBOUND AT OR ABOVE "
-        "8100, THEN ON V11 TO OKN."
+        "8100, THEN ON W11 TO OKN."
     )
 
 
@@ -324,7 +324,7 @@ def test_graphic_odp_carries_vcoa_in_route_description(tmp_path):
         "instructions": [
             "VCOA RWY 27: OBTAIN ATC APPROVAL FOR VCOA WHEN REQUESTING IFR CLEARANCE.",
             "CLIMB IN VISUAL CONDITIONS TO CROSS TF VOR WESTBOUND AT OR ABOVE 6000, "
-            "THEN ON V11 TO OKN.",
+            "THEN ON W11 TO OKN.",
         ],
         "vcoa": {"ceiling_agl_ft": 5100, "visibility_sm": 3},
     }
@@ -347,22 +347,22 @@ def test_graphic_odp_carries_vcoa_in_route_description(tmp_path):
     c.showPage()
     c.save()
     text = _clean(" ".join(page_text(path)))
-    # The 8260.46K content in Jeppesen case (house convention).
+    # The 8260.46K content in mixed case with UK units.
     assert (
         "VCOA RWY 27: Obtain ATC approval for VCOA when requesting IFR clearance."
         in text
     )
     assert (
-        "Climb in visual conditions to cross TF VOR westbound at or above 6,000′"
+        "Climb in visual conditions to cross TF VOR westbound at or above 6000 ft"
         in text
     )
     assert "see airport chart" not in text
     assert (
-        "Rwy 27: Standard with minimum climb of 250′ per NM to 5,000′, or 5100-3 "
-        "for VCOA." in text
+        "Rwy 27: Standard with minimum climb of 4.1% (250 ft/NM) to 5000 ft, or "
+        "5100 ft / 4800 m for VCOA." in text
     )
     assert "TAKE-OFF OBSTACLE NOTES:" in text
-    assert "Crossing DER 12′ above DER elev clears low, close-in obstacles." in text
+    assert "Crossing DER 12 ft above DER elev clears low, close-in obstacles." in text
 
 
 # --- 5./6. speed note and standard gradient -------------------------------------
@@ -380,7 +380,7 @@ def _instrument(gradient, speed=120):
         "join": {
             "ident": "MTN",
             "family": "VOR",
-            "airway": "V11",
+            "airway": "W11",
             "toward": "OKN",
             "course_deg": 240,
         },
@@ -403,10 +403,10 @@ def test_standard_gradient_is_not_charted_as_requirement():
     text = " ".join(_instrument_text(_instrument(200), None))
     assert "200 FT/NM" not in text and "MINIMUM CLIMB" not in text
     assert (
-        "CROSS MTN VOR/DME AT OR ABOVE 5000, THEN ON V11 OUTBOUND 240° TO OKN." in text
+        "CROSS MTN VOR/DME AT OR ABOVE 5000, THEN ON W11 OUTBOUND 240° TO OKN." in text
     )
     p = _instrument(200) | {"runways": ["27"]}
-    assert _odp_rows("27", p) == [("27  ODP\nStandard", "—", "1", "½")]
+    assert _odp_rows("27", p) == [("27  DEP\nStandard", "—", "1600 m", "800 m")]
     assert takeoff_minimums(_proc(200), {"gradient_ft_nm": 200}) == "STANDARD."
 
 
@@ -465,16 +465,16 @@ def test_airport_page_renders_takeoff_text_and_options(tmp_path):
     c.save()
     text = _clean(" ".join(page_text(path)))
     assert (
-        "Rwy 09: 400-1¾ or standard with minimum climb of 264′ per NM to 3,000′ or "
-        "standard and crossing DER 73′ above DER elev clears take-off minimums "
-        "obstacles." in text
+        "Rwy 09: 400 ft / 2800 m or standard with minimum climb of 4.3% "
+        "(264 ft/NM) to 3000 ft or standard and crossing DER 73 ft above DER elev "
+        "clears take-off minimums obstacles." in text
     )
     assert "TAKE-OFF OBSTACLE NOTES:" in text
     assert (
         "Rwy 09 Take-off Minimums Obstacles: Terrain/obstacle 1.5 NM from DER" in text
     )
-    assert "Cross DER 73′ above DER elev" in text
-    assert "200′/NM" not in text
+    assert "Cross DER 73 ft above DER elev" in text
+    assert "200 ft/NM" not in text and "′" not in text
 
 
 # --- 8. airport elevation in diverse B and ceilings ------------------------------

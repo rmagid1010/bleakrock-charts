@@ -32,10 +32,10 @@ TINTS = (
 )
 WATER = "#d8e8f6"
 SHORE = "#78abca"
-IFR_WATER = "#fcfdfc"
+IFR_WATER = "#d5eaf7"  # NATS ENR 6: pale blue sea, white land
 IFR_LAND = "#ffffff"
 # Alaska L-1 uses stepped, green water lining along its coasts.
-IFR_SHORE_BANDS = ("#b8d3c3", "#c7dcd0", "#d7e6dd", "#e8f0eb")
+IFR_SHORE_BANDS = ("#6c9fcc", "#d5eaf7", "#d5eaf7", "#d5eaf7")
 NO_DATA = "#f1f1ef"
 NO_DATA_LINE = "#d7d8d5"
 

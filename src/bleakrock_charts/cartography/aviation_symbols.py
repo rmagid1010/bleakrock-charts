@@ -1,4 +1,11 @@
-"""Sectional airport and radio-aid symbols and data blocks, in printed points."""
+"""VFR chart aerodrome and radio-aid symbols and data blocks, in printed points.
+
+The symbols follow the CAA 1:250 000 and 1:500 000 ICAO charts (ICAO Annex 4
+Appendix 2): a civil aerodrome is a magenta ring; one with a hard runway
+carries its runway pattern inside the ring; a long hard runway is drawn to
+scale. The CAA charts do not mark fuel on the chart face, so fuel moves to
+the aerodrome index in the margin.
+"""
 
 import math
 
@@ -21,14 +28,14 @@ from bleakrock_charts.cartography.drawing import (
     stroke,
     text,
 )
-from bleakrock_charts.frequencies import dme_channel, mhz
+from bleakrock_charts.uk import AG, channel, com_mhz, nav_mhz
 
 FT_PER_M = 1 / 0.3048
 APT_RADIUS = 4.5
 FREQ_SIZE = 6.5
 
-# Class E overprint, shared by the map and its legend. IAC 2 Appendix 7 (A-27):
-# .020" surface-area line and a .1875" vignette for 700 ft and 1,200 ft floors.
+# Legacy FAA Class E vignette constants. The UK chart draws controlled
+# airspace with uk_airspace; these remain for the vignette helpers below.
 SURFACE_LINE = MAGENTA
 SURFACE_WIDTH = 0.020 * 72
 SURFACE_DASH = (5.2, 3.2)
@@ -65,9 +72,10 @@ def class_g_type(c, x, y, size=CLASS_G_SIZE):
     c.restoreState()
 
 
-# Obstructions: IAC 2 §3.9.8.6 and Appendix 9 (A-38); CUG p. 33. A blue
-# inverted V with a dot on the true position between its feet. Top MSL in
-# 6.5 pt italic, AGL in parentheses below it in 7 pt upright medium type.
+# Obstacles, CAA style (UK AIP GEN 2.3; ENR 5.4): an inverted V with a dot on
+# the true position, the elevation of the top AMSL above and the height above
+# ground in brackets below. The CAA charts en-route obstacles of 300 ft AGL
+# and above.
 OBSTRUCTION_INK = BLUE
 OBSTRUCTION_HEIGHT = 6.0
 OBSTRUCTION_HALF_BASE = 2.1
@@ -75,7 +83,7 @@ OBSTRUCTION_STROKE = 0.75
 OBSTRUCTION_DOT = 0.62
 OBSTRUCTION_MSL = (6.5, "Helvetica-Oblique")
 OBSTRUCTION_AGL = (7.0, "Helvetica")
-OBSTRUCTION_MIN_AGL_FT = 200
+OBSTRUCTION_MIN_AGL_FT = 300
 
 
 def obstruction_symbol(c, x, y, ink=OBSTRUCTION_INK):
@@ -95,12 +103,12 @@ def obstruction_symbol(c, x, y, ink=OBSTRUCTION_INK):
 
 
 def charted_obstructions(towers):
-    """Built stock structures more than 200 ft above their base, as charted."""
+    """Built stock structures 300 ft or more above their base, as charted."""
     return [
         ob
         for ob in towers
         if ob.get("built_stock")
-        and ob.get("height_above_base_m", 0) * FT_PER_M > OBSTRUCTION_MIN_AGL_FT
+        and ob.get("height_above_base_m", 0) * FT_PER_M >= OBSTRUCTION_MIN_AGL_FT
     ]
 
 
@@ -247,17 +255,22 @@ def _path(c, shape, x=0, y=0):
 
 
 def _airport_geometry(site, point_scale):
+    """Ink, knock-out footprint, tint underprint and radius of an aerodrome.
+
+    Soft field: an open magenta ring. Hard runway: the ring with the runway
+    pattern in solid bars inside it. A hard runway of 8070 ft or more: the
+    runway pattern itself, outlined to scale.
+    """
     pattern, long = _runway_shape(site)
     r = APT_RADIUS
     silhouette = Point(0, 0).buffer(r, quad_segs=48)
+    ring = silhouette.difference(Point(0, 0).buffer(r - 1.0, quad_segs=48))
     if not pattern:
-        ink = silhouette.difference(Point(0, 0).buffer(r - 1.25, quad_segs=48))
+        ink = ring
     else:
         extent = max(math.hypot(a, b) for pair in pattern for a, b in pair)
         scale = (
-            (point_scale or 10 / max(extent, 1))
-            if long
-            else (r - 0.65) / max(extent, 1)
+            (point_scale or 10 / max(extent, 1)) if long else (r - 1.6) / max(extent, 1)
         )
         axes = [
             LineString([(a * scale, b * scale) for a, b in pair]) for pair in pattern
@@ -265,29 +278,18 @@ def _airport_geometry(site, point_scale):
         if long:
             silhouette = unary_union([axis.buffer(1.25, cap_style=2) for axis in axes])
             r = extent * scale + 1.25
-        slots = unary_union(
-            [axis.buffer(0.4 if long else 0.49, cap_style=2) for axis in axes]
-        )
-        ink = silhouette.difference(slots)
+            slots = unary_union([axis.buffer(0.4, cap_style=2) for axis in axes])
+            ink = silhouette.difference(slots)
+        else:
+            bars = unary_union([axis.buffer(0.62, cap_style=2) for axis in axes])
+            ink = ring.union(bars)
         if site.get("vor"):
             scale = point_scale or 0
             vx = (site.get("vor_x", site.get("x", 0)) - site.get("x", 0)) * scale
             vy = (site.get("vor_z", site.get("z", 0)) - site.get("z", 0)) * scale
             ink = ink.difference(Point(vx, vy).buffer(0.8, quad_segs=20))
-    if site.get("fuel_stock") and not long:
-        ticks = unary_union(
-            [
-                LineString(
-                    [(u * (r - 0.15), v * (r - 0.15)), (u * (r + 1.9), v * (r + 1.9))]
-                ).buffer(0.825, cap_style=2)
-                for u, v in ((0, 1), (1, 0), (0, -1), (-1, 0))
-            ]
-        )
-        ink = ink.union(ticks)
-        silhouette = silhouette.union(ticks)
-        r += 1.9
-    # Open airfields retain the underlying geography within the annulus.
-    underprint = (silhouette if pattern else ink).buffer(EDGE_CLEARANCE)
+    # The ring keeps the underlying geography inside it, as on the CAA sheets.
+    underprint = (silhouette if long else ink).buffer(EDGE_CLEARANCE)
     return ink, silhouette.buffer(EDGE_CLEARANCE), underprint, r
 
 
@@ -377,7 +379,7 @@ def _ndb_screen(c, x, y):
 
 
 def _formatted_frequency(value):
-    return mhz(value)
+    return nav_mhz(value)
 
 
 # The type breaks the top rule. Its baseline sits 2.33 pt below the rule; the
@@ -388,25 +390,23 @@ NAV_BOX_HEIGHT = 23.8
 
 
 def sectional_vor_type(kind):
-    """Sectional plates print the facility type as the FAA does: VOR-DME."""
-    return (kind or "VOR").replace("VOR/DME", "VOR-DME")
+    """The facility type as the UK AIP prints it: VOR/DME."""
+    return kind or "VOR"
 
 
 def channel_text(frequency):
-    """ "Ch 92" for an X channel, "Ch 74(Y)" for a Y channel."""
-    ch = dme_channel(frequency)
-    return f"Ch {ch[:-1]}(Y)" if ch.endswith("Y") else f"Ch {ch}"
+    """The paired DME channel with its mode: "CH92X", "CH74Y"."""
+    return channel(frequency)
 
 
-# Airport lighting (CUG p. 15; IAC 2 Appendix 5): "L" is lighting from sunset
-# to sunrise; "*L" means lighting limitations exist. Deadstick switches its
-# runway-edge lights on automatically each night (and in fog), so stock
-# lighting is "L".
-LIGHTS_DUSK_TO_DAWN = "L"
-LIGHTS_LIMITED = "*L"
+# Runway lighting appears in the aerodrome index, not on the chart face. The
+# game lights its runway edges automatically from dusk to dawn and in fog.
+LIGHTS_DUSK_TO_DAWN = "LIT"
+LIGHTS_LIMITED = "LIT*"
 
 
 def lighting_code(site):
+    """Index entry: LIT, LIT* where limitations are recorded, otherwise a dash."""
     if not site.get("runway_lighting"):
         return "–"
     return LIGHTS_LIMITED if site.get("lighting_limitations") else LIGHTS_DUSK_TO_DAWN
@@ -428,19 +428,16 @@ class _NavLabel(Label):
         self.fragments = []
         if site.get("ndb"):
             self.fragments.append(
-                (str(int(site["ndb"])), MAGENTA, "Helvetica-Bold", True)
+                (str(int(site["ndb"])), MAGENTA, "Helvetica-Bold", False)
             )
         if site.get("vor"):
             self.fragments.append(
-                (_formatted_frequency(site["vor"]), BLUE, "Helvetica-Bold", True)
+                (_formatted_frequency(site["vor"]), BLUE, "Helvetica-Bold", False)
             )
-            if site.get("dme_available"):
-                # IAC 2 §3.9.3.2: name, frequency, channel, identifier, Morse.
-                # A DME channel is never underlined (§3.9.3.5).
-                self.fragments.append(
-                    (channel_text(site["vor"]), BLUE, "Helvetica", False)
-                )
         self.fragments.append((site["ident"], self.ink, "Helvetica", False))
+        if site.get("vor") and site.get("dme_available"):
+            # UK AIP order: frequency, identifier, then the DME channel.
+            self.fragments.append((channel_text(site["vor"]), BLUE, "Helvetica", False))
         self.row_width = sum(
             stringWidth(s, f, FREQ_SIZE) * (0.84 if under else 1) + 2.6
             for s, _, f, under in self.fragments
@@ -537,38 +534,32 @@ class _NavLabel(Label):
         morse(c, xx, y + 4.33, self.code, self.ink)
 
 
+def aerodrome_rows(site):
+    """CAA aerodrome lettering: elevation in feet AMSL and the A/G frequency."""
+    elev = round(site["elevation_m"] * FT_PER_M)
+    rows = [(str(elev), 5.8, "Helvetica-Oblique")]
+    if site.get("unicom_mhz"):
+        rows.append((f"{AG} {com_mhz(site['unicom_mhz'])}", 5.8, "Helvetica"))
+    return rows
+
+
 class _AirportLabel(Label):
     facility = True
 
     def __init__(self, x, y, site, checkpoint=None, projection=None):
         self.checkpoint = checkpoint
         self.projection = projection
-        self.name_width = stringWidth(site["name"].upper(), "Helvetica", 6.5)
         self.title = site["name"].upper()
         if site.get("ident"):
             self.title += f" ({site['ident']})"
-        elev = round(site["elevation_m"] * FT_PER_M)
-        alt = f"minus {abs(elev)}" if elev < 0 else str(elev) if elev else "00"
-        longest = max((r["length_m"] for r in site["runways"]), default=0)
-        length = str(math.floor((longest * FT_PER_M + 30) / 100)) if longest else "–"
-        lights = lighting_code(site)
-        self.parts = [
-            (alt, 5.5, "Helvetica-Oblique"),
-            (lights, 6.5, "Helvetica"),
-            (length, 6.5, "Helvetica"),
-        ]
-        if site.get("unicom_mhz"):
-            self.parts.append(
-                (_formatted_frequency(site["unicom_mhz"]), 5.5, "Helvetica-Oblique")
-            )
-        self.row_width = sum(
-            stringWidth(s, f, n) * (1.24 if f == "Helvetica-Oblique" else 1)
-            for s, n, f in self.parts
-        ) + 2.5 * (len(self.parts) - 1)
+        self.parts = aerodrome_rows(site)
+        self.row_width = sum(stringWidth(s, f, n) for s, n, f in self.parts) + 2.5 * (
+            len(self.parts) - 1
+        )
         super().__init__(
             x,
             y,
-            [(self.title, 6.5, MAGENTA, "Helvetica")],
+            [(self.title, 6.5, MAGENTA, "Helvetica-Bold")],
             priority=98 if site.get("vor") else 85,
             pad=0.8,
             gap=8,
@@ -576,51 +567,42 @@ class _AirportLabel(Label):
 
     def dimensions(self):
         return max(
-            stringWidth(self.title, "Helvetica", 6.5), self.row_width
-        ) + 1.6, 16.8
+            stringWidth(self.title, "Helvetica-Bold", 6.5)
+            + (3 if self.checkpoint else 0),
+            self.row_width,
+        ) + 1.6, 17.6
 
     def paint(self, c, x, y, w, h):
         text(
             c,
             x + w / 2,
-            y + h - 7.4,
+            y + h - 7.6,
             self.title,
             6.5,
             MAGENTA,
-            "Helvetica",
+            "Helvetica-Bold",
             "center",
             0.65,
-            weight_stroke=0.11,
         )
         if self.checkpoint:
-            from bleakrock_charts.cartography.checkpoints import hit
+            from bleakrock_charts.cartography.checkpoints import VRP_INK, hit
 
-            start = x + (w - stringWidth(self.title, "Helvetica", 6.5)) / 2
-            line(
-                c,
-                start,
-                y + h - 8.6,
-                start + self.name_width,
-                y + h - 8.6,
-                MAGENTA,
-                0.72,
-            )
+            # An aerodrome VRP: the CAA's blue box round the name.
+            tw = stringWidth(self.title, "Helvetica-Bold", 6.5) + 2.6
+            c.saveState()
+            stroke(c, VRP_INK, 0.6)
+            c.rect(x + (w - tw) / 2, y + h - 9.4, tw, 8.9, stroke=1, fill=0)
+            c.restoreState()
             hit(
                 self.checkpoint,
                 self.projection,
-                *c.absolutePosition(x, y + h - 9.2),
+                *c.absolutePosition(x, y + h - 9.4),
                 *c.absolutePosition(x + w, y + h),
             )
         xx = x + (w - self.row_width) / 2
         for s, n, f in self.parts:
-            # The sectional's elevation and UNICOM figures are wide, sloped numerals.
-            scale = 1.24 if f == "Helvetica-Oblique" else 1.0
-            c.saveState()
-            c.translate(xx, y + 0.85)
-            c.scale(scale, 1)
-            text(c, 0, 0, s, n, MAGENTA, f, halo=0.65, weight_stroke=0.11)
-            c.restoreState()
-            xx += stringWidth(s, f, n) * scale + 2.5
+            text(c, xx, y + 0.85, s, n, MAGENTA, f, halo=0.65, weight_stroke=0.08)
+            xx += stringWidth(s, f, n) + 2.5
 
 
 def draw_vfr_field_and_radios(c, x, y, site, scale):

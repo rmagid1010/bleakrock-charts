@@ -216,12 +216,12 @@ def test_release_index_publishes_the_airway_network_for_the_planner():
         assert 0 <= fix["x"] <= 1 and 0 <= fix["y"] <= 1
         assert [r["ident"] in idents for r in fix["radials"]] == [True, True]
     assert {a["id"] for a in index["airways"]} == {
-        "V11",
-        "V12",
-        "V13",
-        "V15",
-        "V16",
-        "V17",
+        "W11",
+        "W12",
+        "W13",
+        "W15",
+        "W16",
+        "W17",
         "A7",
         "B9",
         "G16",

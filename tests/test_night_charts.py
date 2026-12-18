@@ -32,7 +32,8 @@ def test_sectional_inks_against_terrain_water_and_shore():
                 "252421",
                 "076390",
                 "86395e",
-                "9d629c",
+                "1f4e9c",
+                "5a6f9c",
                 "337ca4",
                 "3986a7",
                 "55524a",
@@ -42,22 +43,14 @@ def test_sectional_inks_against_terrain_water_and_shore():
     )
 
 
-def test_enroute_inks_including_class_g_screen():
+def test_enroute_inks_against_land_sea_and_coast():
+    # ENR 6 leaves Class G unshaded, so only the three coastal inks lie behind.
     backgrounds = list(night.COAST.values())
-    overlay = bytes.fromhex(night.IFR["e4dcd2"])
-    for base in night.COAST.values():
-        # PDF Screen blend, rounded up to check the lightest possible result.
-        backgrounds.append(
-            bytes(
-                255 - (255 - a) * (255 - b) // 255
-                for a, b in zip(bytes.fromhex(base), overlay, strict=True)
-            ).hex()
-        )
     check(
-        [night.IFR[key] for key in ("231f20", "252421", "236e37", "83603d", "cfc0b0")],
+        [night.IFR[key] for key in ("1d2d6e", "252421", "5b6aa3", "8e7fb8")],
         backgrounds,
     )
-    check([night.LF_AIRWAY, night.IFR["687eab"], night.IFR["c1bfc0"]], backgrounds, 3)
+    check([night.IFR[key] for key in ("687eab", "c1bfc0", "a3acd3")], backgrounds, 3)
 
 
 def test_plate_inks_and_black_label_backing():
@@ -68,11 +61,11 @@ def test_plate_inks_and_black_label_backing():
     )
 
 
-def test_pdf_commands_keep_labels_distinct_from_airway_strokes():
-    content = b".811765 .752941 .690196 rg\n.811765 .752941 .690196 RG\n(1 0 0 rg) Tj"
+def test_pdf_commands_map_fill_and_stroke_but_not_text():
+    content = b".113725 .176471 .431373 rg\n.556863 .498039 .721569 RG\n(1 0 0 rg) Tj"
     mapped = night.night_stream(content, "ifr").splitlines()
     for line, key in zip(
-        mapped[:2], (night.IFR["cfc0b0"], night.LF_AIRWAY), strict=True
+        mapped[:2], (night.IFR["1d2d6e"], night.IFR["8e7fb8"]), strict=True
     ):
         assert bytes(round(float(n) * 255) for n in line.split()[:3]).hex() == key
     assert mapped[2] == b"(1 0 0 rg) Tj"

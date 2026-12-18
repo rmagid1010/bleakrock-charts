@@ -150,21 +150,21 @@ def check_planner(page, base_url, features, assets):
         """[
           nav.parse("OKN163027").waypoints.length,
           nav.parse("APT:MTN DCT VOR:MTN").text,
-          nav.parse("MORTON V11 OAKDEN").text,
+          nav.parse("MORTON W11 OAKDEN").text,
         ]"""
     )
-    assert parsed == [1, "APT:MTN VOR:MTN", "APT:MTN V11 APT:OKN"], parsed
+    assert parsed == [1, "APT:MTN VOR:MTN", "APT:MTN W11 APT:OKN"], parsed
 
     # The same two airways at Beggs have different restrictions by direction.
-    page.goto(base_url + "ifr/?route=ESL+V15+BS+V17+SPK&fpl=navlog")
+    page.goto(base_url + "ifr/?route=ESL+W15+BS+W17+SPK&fpl=navlog")
     warning = page.locator("#navlog-warnings")
-    expect(warning).to_contain_text("turn at BS from V15 onto V17")
+    expect(warning).to_contain_text("turn at BS from W15 onto W17")
     page.locator("#tab-route").click()
     page.locator("#route-reverse").click()
     page.locator("#tab-navlog").click()
     expect(warning).to_be_empty()
     expect(rows.filter(has_text="BS")).to_contain_text("MTA 12,700")
-    page.goto(base_url + "ifr/?route=BS+V13+OKN&fpl=navlog")
+    page.goto(base_url + "ifr/?route=BS+W13+OKN&fpl=navlog")
     expect(rows.filter(has_text="TAVRI")).to_contain_text("MCA 9,100")
     page.goto(base_url + "vfr/?route=MTN+SPK&fpl=navlog")
     expect(legs.locator(".navlog-alt")).to_have_text("25,100OROCA")
@@ -236,7 +236,7 @@ def check_reporting_points(page, base_url, features):
 
 def check_flight(page, base_url):
     """Exercise the installed profiles, shared settings and two-line mobile log."""
-    query = "APT:MTN+V11+APT:OKN"
+    query = "APT:MTN+W11+APT:OKN"
     url = base_url + f"vfr/?route={query}&fpl=flight"
     page.goto(url)
     expect(page.locator("#cruise-kt")).to_have_text("97 kt")
@@ -396,7 +396,7 @@ def check_profile(page, base_url):
     expect(page.locator("#profile-estimate")).to_be_hidden()
     page.locator("#fpl-close").click()
     expect(page.locator(".profile-corridor")).to_have_count(0)
-    url = base_url + "ifr/?route=APT:BS+V17+APT:SPK&fpl=profile"
+    url = base_url + "ifr/?route=APT:BS+W17+APT:SPK&fpl=profile"
     page.goto(url)
     expect(page.locator("#profile-estimate")).to_be_visible()
     expect(page.locator("#profile-chart .strike-symbol").first).to_be_visible()

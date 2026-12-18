@@ -12,7 +12,7 @@ from reportlab.pdfgen.canvas import Canvas
 from shapely.geometry import Point, box
 
 from bleakrock_charts.cartography import aviation_symbols as av
-from bleakrock_charts.cartography import sheets
+from bleakrock_charts.cartography import sheets, uk_airspace
 from bleakrock_charts.cartography.drawing import Labels
 from bleakrock_charts.cartography.margins import (
     chart_edition,
@@ -299,11 +299,11 @@ def test_floor_band_spans_the_vignette_width():
 # --- Airport and NAVAID data ------------------------------------------------
 
 
-def test_automatic_night_lighting_is_l_not_star_l():
-    assert av.lighting_code({"runway_lighting": True}) == "L"
+def test_runway_lighting_index_code():
+    assert av.lighting_code({"runway_lighting": True}) == "LIT"
     assert av.lighting_code({"runway_lighting": False}) == "–"
     limited = {"runway_lighting": True, "lighting_limitations": True}
-    assert av.lighting_code(limited) == "*L"
+    assert av.lighting_code(limited) == "LIT*"
 
 
 @pytest.mark.parametrize(
@@ -331,10 +331,10 @@ def test_channel_pairing_rejects_frequencies_off_the_vor_band(bad):
         dme_channel(bad)
 
 
-def test_vor_dme_box_reads_name_frequency_channel_ident():
-    assert av.sectional_vor_type("VOR/DME") == "VOR-DME"
-    assert av.channel_text(114.5) == "Ch 92"
-    assert av.channel_text(112.75) == "Ch 74(Y)"
+def test_vor_dme_box_reads_name_frequency_ident_channel():
+    assert av.sectional_vor_type("VOR/DME") == "VOR/DME"
+    assert av.channel_text(114.5) == "CH92X"
+    assert av.channel_text(112.75) == "CH74Y"
     site = {
         "name": "Morton",
         "ident": "MTN",
@@ -344,9 +344,10 @@ def test_vor_dme_box_reads_name_frequency_channel_ident():
         "dme_available": True,
     }
     label = av._NavLabel(0, 0, site)
-    assert label.type_title == "VOR-DME"
-    assert [f[0] for f in label.fragments] == ["421", "114.5", "Ch 92", "MTN"]
-    assert [f[3] for f in label.fragments] == [True, True, False, False]
+    assert label.type_title == "VOR/DME"
+    # UK AIP order: frequency, identifier, then DME channel; nothing underlined.
+    assert [f[0] for f in label.fragments] == ["421", "114.50", "MTN", "CH92X"]
+    assert not any(f[3] for f in label.fragments)
     # The name's capitals clear the title's baseline.
     assert av.NAV_NAME_DROP - 6.5 * 0.72 - av.NAV_TITLE_DROP >= 2.5
 
@@ -389,10 +390,8 @@ AIRPORTS = [
 def test_legend_samples_every_airport_class_and_a_typical_radio_field():
     found = {d: s["name"] for d, s in legend_airports(AIRPORTS)}
     assert found == {
-        "Hard-surface runway with fuel": "Morton",
-        "Hard-surface runway, no fuel": "Cole",
-        "Soft field with fuel": "Boyce",
-        "Soft field": "Jones",
+        "Civil aerodrome, hard runway": "Cole",
+        "Civil aerodrome, unpaved runway": "Boyce",
     }
     assert legend_radio_site(AIRPORTS)["fuel_stock"] is False
 
@@ -405,21 +404,30 @@ def render_margin(data, kind="vfr"):
     )
 
 
-def test_legend_class_e_samples_use_the_map_constants():
+def test_legend_airspace_samples_use_the_map_constants():
     page = render_margin({"airports": AIRPORTS, "build": "27120041"})
     drawings = page.get_drawings()
     fills = {rgb(d.get("fill")) for d in drawings}
-    assert hex_rgb(av.FLOOR_700_TINT) in fills
-    assert hex_rgb(av.FLOOR_1200_TINT) in fills
-    dashed = [d for d in drawings if d.get("dashes") and d["dashes"] != "[] 0"]
-    surface = [d for d in dashed if rgb(d["color"]) == hex_rgb(av.SURFACE_LINE)]
-    assert surface and surface[0]["width"] == pytest.approx(av.SURFACE_WIDTH)
-    assert "5.2 3.2" in surface[0]["dashes"]
+    strokes = {rgb(d.get("color")) for d in drawings}
+    assert hex_rgb(uk_airspace.CAS_TINT) in fills
+    assert hex_rgb(uk_airspace.AIRWAY_TINT) in fills
+    assert hex_rgb(uk_airspace.CAS_INK) in strokes
     text = page.get_text()
-    assert "CLASS G" in text and "Maximum elevation figure" in text
-    assert "Class E areas and Victor airways are fictional." in " ".join(text.split())
-    assert "1:250,000 sheet" in text and "1:500,000" in text
-    assert "*L" not in text
+    for entry in (
+        "AIRSPACE",
+        uk_airspace.CTR_LIMITS,
+        uk_airspace.CTA_LIMITS,
+        uk_airspace.AIRWAY_LIMITS,
+        "Maximum Elevation Figure",
+        "Transition altitude 18000 ft",
+        "Air/Ground (A/G)",
+    ):
+        assert entry in text, entry
+    flat = " ".join(text.split())
+    assert "Controlled airspace, ATZs and ATS routes are fictional." in flat
+    assert "Class G outside controlled airspace, not lettered." in flat
+    assert "1 : 250 000" in text and "ICAO 1:250 000" in text
+    assert "UNICOM" not in text and "Victor" not in text
 
 
 @pytest.mark.parametrize("kind", ["vfr", "ifr"])

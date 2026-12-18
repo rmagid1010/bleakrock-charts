@@ -25,6 +25,7 @@ from bleakrock_charts.terminal.plates.type import (
     L,
     R,
     W,
+    chart_reference,
     footer,
     vis_text,
 )
@@ -57,7 +58,7 @@ def wrap(c, s, x, y, w, size=8, font=REGULAR, leading=None):
 
 
 def ht(v):
-    return f"{round(v):,}"
+    return f"{round(v)}"
 
 
 def selected(a, field):
@@ -79,8 +80,9 @@ def selected(a, field):
 
 
 def name_departures(catalog):
-    # Each airport gets a separate book section. Graphic DP names must also be
-    # distinct across the island when two departure paths end at the same aid.
+    # Each airport gets a separate book section. UK SID designators are the
+    # significant point, a validity number and a route letter (MORTON 1A,
+    # coded MTN 1A). A second SID to the same point takes the next letter.
     terminations = set()
     codes = set()
     for e in catalog:
@@ -95,14 +97,13 @@ def name_departures(catalog):
             join = p["join"]
             source = e["a"] if join["ident"] in terminations else join
             name, prefix = source["name"].upper(), source["ident"].upper()
-            code = f"{prefix}1.{join['ident']}"
-            if code in codes:
-                raise ValueError(
-                    f"Assign a distinct geographic name for graphic departure {p['id']}"
-                )
+            letter = next(
+                chr(c) for c in range(65, 91) if f"{prefix} 1{chr(c)}" not in codes
+            )
+            code = f"{prefix} 1{letter}"
             terminations.add(join["ident"])
             codes.add(code)
-            p.update(title=f"{name} 1 DEPARTURE", computer_code=code)
+            p.update(title=f"{name} 1{letter}", computer_code=code)
 
 
 def assign_chart_series(catalog):
@@ -124,6 +125,9 @@ def assign_chart_series(catalog):
                 procedure["index"] = f"{series + offset}-{number}"
         for i, procedure in enumerate(entry["graphics"]):
             procedure["index"] = f"{series}-3" + (chr(64 + i) if i else "")
+        ident = entry["a"]["ident"]
+        for procedure in entry["apps"] + entry["graphics"]:
+            procedure["chart_ref"] = chart_reference(ident, procedure["index"])
 
 
 def build_book(file, data, ground, terrain, apps, deps):
@@ -185,12 +189,12 @@ def build_book(file, data, ground, terrain, apps, deps):
     c.setTitle("Bleakrock • Airport diagrams and terminal procedures")
     credit_document(c, edition)
     c.bookmarkPage("index")
-    c.addOutlineEntry("Airport index", "index", 0)
+    c.addOutlineEntry("Aerodrome index", "index", 0)
     # Index lettering uses the plate faces and stays 0.25 in inside the trim.
     text(c, L, 570, "BLEAKROCK", 26, BOLD)
-    text(c, L, 551, "Airport diagrams & terminal procedures", 14)
+    text(c, L, 551, "AIP AD 2  •  Aerodrome and instrument procedure charts", 12)
     rule(c, 542)
-    text(c, L, 528, "AIRPORT INDEX", 8, BOLD)
+    text(c, L, 528, "AERODROME INDEX", 8, BOLD)
     text(c, R, 528, "DEADSTICK   •   " + edition.line(), 6.6, REGULAR, "right")
     charted = [e for e in catalog if e["apps"]]
     terrain.chart_airports = [(e["a"], bool(e["apps"])) for e in catalog]
@@ -198,7 +202,7 @@ def build_book(file, data, ground, terrain, apps, deps):
     columns = [L, L + 64, L + 92, L + 194, L + 245, R - 54, R - 19]
     for x, heading in zip(
         columns,
-        ["AIRPORT", "ID", "APPROACH CHART", "MDA  ft", "VIS  SM", "DEP", "PAGE"],
+        ["AERODROME", "ID", "APPROACH CHART", "OCA ft", "VIS", "SID", "PAGE"],
     ):
         text(c, x, 511, heading, 6, BOLD)
     pitch = min(24, 330 / max(1, sum(len(e["apps"]) for e in charted)))
@@ -211,7 +215,8 @@ def build_book(file, data, ground, terrain, apps, deps):
                 text(c, columns[1], y, e["a"]["ident"], 8)
                 text(c, columns[5] + 3, y, len(e["deps"]), 8)
                 text(c, R - 2, y, e["page"], 8.5, BOLD, "right")
-            text(c, columns[2], y, f"{proc['index']}  {proc['title']}", 7.5)
+            short = proc["chart_ref"].split("-", 1)[1]
+            text(c, columns[2], y, f"{short}  {proc['title']}", 7.5)
             text(c, columns[3], y, ht(proc["minima"]["mda_ft"]), 8)
             text(c, columns[4], y, vis_text(proc["minima"]["visibility_sm"]), 8)
             y -= pitch
@@ -241,7 +246,7 @@ def build_book(file, data, ground, terrain, apps, deps):
     rule(c, 146)
     y = wrap(
         c,
-        "Select an airport to open its diagram. Text departures and take-off minima follow the runway data. Graphic departures and approaches follow the diagram.",
+        "Select an aerodrome to open its AD 2 charts. Text departures and take-off minima follow the runway data. SIDs (AD 2-6) and instrument approach charts (AD 2-8) follow the aerodrome chart (AD 2-2).",
         L,
         132,
         WIDTH,
@@ -249,7 +254,7 @@ def build_book(file, data, ground, terrain, apps, deps):
     )
     y = wrap(
         c,
-        "Approaches are Category A. A visual climb requires its published ceiling, visibility and visual contact. Grid courses use the simulator compass. Distances are nautical miles unless marked.",
+        "Approaches are Category A. OCA (OCH) is in feet AMSL with the height above threshold or aerodrome in brackets; visibilities are in metres. A visual climb requires its published ceiling, visibility and visual contact. Bearings are grid, on the simulator compass. Distances are nautical miles unless marked. Transition altitude 18000 ft.",
         L,
         y - 7,
         WIDTH,
@@ -257,7 +262,7 @@ def build_book(file, data, ground, terrain, apps, deps):
     )
     wrap(
         c,
-        "Relief comes from the game's surveyed terrain. Spot and obstruction elevations are feet MSL. Terrain hatching marks areas without a detailed elevation mesh.",
+        "Relief comes from the game's surveyed terrain. Spot and obstacle elevations are feet AMSL. Terrain hatching marks areas without a detailed elevation mesh.",
         L,
         y - 7,
         WIDTH,
@@ -275,7 +280,8 @@ def build_book(file, data, ground, terrain, apps, deps):
             key = a["name"] + idx
             c.bookmarkPage(key)
             c.addOutlineEntry(
-                idx + (" " + CONTINUATION.capitalize() if ix else " Airport diagram"),
+                chart_reference(a["ident"], idx)
+                + (" " + CONTINUATION.capitalize() if ix else " Aerodrome chart"),
                 key,
                 1,
             )
@@ -285,7 +291,7 @@ def build_book(file, data, ground, terrain, apps, deps):
         for p in e["graphics"] + aa:
             key = a["name"] + p["index"]
             c.bookmarkPage(key)
-            c.addOutlineEntry(p["index"] + " " + p["title"], key, 1)
+            c.addOutlineEntry(p["chart_ref"] + " " + p["title"], key, 1)
             is_departure = p in e["graphics"]
             if is_departure:
                 station, reference = msa_reference(a)

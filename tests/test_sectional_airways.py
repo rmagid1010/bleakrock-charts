@@ -1,67 +1,55 @@
+"""ATS route designators on the VFR chart (CAA style)."""
+
 from io import BytesIO
 from types import SimpleNamespace
 
 import pymupdf
-import pytest
 from reportlab.pdfgen.canvas import Canvas
 
 from bleakrock_charts.cartography.drawing import Labels
-from bleakrock_charts.cartography.sectional_airways import (
-    BAND_WIDTH,
-    draw_victor_airways,
-)
+from bleakrock_charts.cartography.sectional_airways import draw_route_designators
+from bleakrock_charts.cartography.uk_airspace import AIRWAY_LIMITS
 
 
-def test_sectional_routes_use_rose_edges_and_only_mark_course_defining_fixes():
+def test_each_route_run_gets_one_boxed_designator_with_class_and_limits():
     a = {"name": "Alpha", "x": 50, "z": 200}
     b = {"name": "Bravo", "x": 650, "z": 500}
-    bend = {
-        "name": "BENDS",
-        "x": 350,
-        "z": 200,
-        "intersection": True,
-        "makeups": [a, b],
-    }
+    bend = {"name": "BENDS", "x": 350, "z": 200, "intersection": True}
     step = {"name": "LEVEL", "x": 500, "z": 350, "intersection": True}
     legs = [
+        {"family": "VOR", "name": "W11", "a": a, "b": b, "sequence": 1},
+        {"family": "VOR", "name": "W16", "a": a, "b": bend, "sequence": 1},
         {
             "family": "VOR",
-            "name": "V11",
-            "a": a,
-            "b": b,
-            "sequence": 1,
-            "mileage_nm": 36,
-        },
-        {"family": "VOR", "name": "V16", "a": a, "b": bend, "radial_station": "Alpha"},
-        {
-            "family": "VOR",
-            "name": "V16",
+            "name": "W16",
             "a": bend,
             "b": step,
+            "sequence": 2,
             "radial_station": "Bravo",
         },
-        {"family": "VOR", "name": "V16", "a": step, "b": b, "radial_station": "Bravo"},
-        {"family": "NDB", "name": "A7", "a": a, "b": b},
+        {
+            "family": "VOR",
+            "name": "W16",
+            "a": step,
+            "b": b,
+            "sequence": 3,
+            "radial_station": "Bravo",
+        },
+        {"family": "NDB", "name": "A7", "a": a, "b": b, "sequence": 1},
     ]
     page_size = (720, 600)
     buf = BytesIO()
     c = Canvas(buf, pagesize=page_size)
     labels = Labels((0, 0, *page_size), sectional=True)
-    draw_victor_airways(c, SimpleNamespace(point=lambda x, z: (x, z)), legs, labels)
-    labels.place(c)
+    placed = draw_route_designators(
+        c, SimpleNamespace(point=lambda x, z: (x, z)), legs, labels
+    )
     c.showPage()
     c.save()
+    # A collinear level-change point does not split the Bravo radial run.
+    assert [name for name, *_ in placed] == ["A7", "W11", "W16", "W16"]
     with pymupdf.open(stream=buf.getvalue(), filetype="pdf") as doc:
-        page = doc[0]
-        words = page.get_text().split()
-        assert words.count("V11") == 1 and words.count("V16") == 2
-        assert {"036", "LEVEL", "A7"}.isdisjoint(words)
-        assert {"36", "BENDS", "063°", "243°", "090°", "225°"} <= set(words)
-        (band,) = [
-            p for p in page.get_drawings() if p["width"] == pytest.approx(BAND_WIDTH)
-        ]
-        direct, first, last = band["items"]
-        assert tuple(first[1]) == pytest.approx((107, 400))  # 57 pt beyond Alpha
-        assert first[2] == last[1] == pymupdf.Point(350, 400)
-        assert (last[2] - pymupdf.Point(650, 100)).norm() == pytest.approx(57)
-        assert (direct[1] - pymupdf.Point(50, 400)).norm() == pytest.approx(57)
+        text = doc[0].get_text()
+    assert text.count(AIRWAY_LIMITS) == 4
+    # The VFR chart shows no IFR significant points, radials or mileages.
+    assert "BENDS" not in text and "LEVEL" not in text and "°" not in text

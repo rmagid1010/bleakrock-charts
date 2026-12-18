@@ -72,7 +72,7 @@ def test_shared_checkpoint_sheet_and_atlas():
     checkpoints(c, mp, points, labels)
     labels.place(c)
     index = map_features.reporting_points({"reporting_points": points}, mp.bounds)
-    assert len(index) == 1 and len(index[0]["hits"]) == 3
+    assert len(index) == 1 and len(index[0]["hits"]) == 2
     assert index[0]["x"] == 0.5 and index[0]["y"] == 0.2222
     routes = atlas_routes.destinations({"groups": [], "reporting_points": index})
     assert [r.path for r in routes if r.path.startswith("vp/")] == ["vp/vptcr"]

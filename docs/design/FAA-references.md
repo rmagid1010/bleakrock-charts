@@ -1,5 +1,7 @@
 # FAA chart references for the Deadstick maps
 
+> **Presentation now follows UK CAA and NATS conventions.** This note records the FAA and Jeppesen references the series was first designed from. The design method still applies, but the printed symbols, units and number formats are described in [UK CAA and NATS chart conventions](UK-CAA-standards.md).
+
 The sectional helps a Deadstick player recognize terrain and find a landing site. The low-altitude chart helps the player tune a station and plan a leg between radio fixes. The FAA sheets below provide the visual references. Game records supply the facilities, terrain and tuning data. The named airways and Class E areas are original additions for this chart series. [Fictional airspace design](airspace-design.md)
 
 ## Sectional sheets

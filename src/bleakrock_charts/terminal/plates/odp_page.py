@@ -56,11 +56,11 @@ from bleakrock_charts.terminal.plates.type import (
     L,
     R,
     W,
+    com,
     feet,
     footer,
     header,
     ink,
-    mhz,
 )
 
 ALTITUDE = "#274e90"
@@ -697,8 +697,8 @@ def _brief(c, a, p, top):
     # in one ruled row. The tuned frequency belongs to the station on the plan.
     x = L
     comm = a.get("unicom_mhz")
-    columns = ([("UNICOM", mhz(comm), 83)] if comm else []) + [
-        ("Apt Elev", feet(a["elevation_m"] / 0.3048), 56)
+    columns = ([("A/G", com(comm), 83)] if comm else []) + [
+        ("AD ELEV", feet(a["elevation_m"] / 0.3048), 56)
     ]
     y = top - 26
     for label, value, w in columns:
@@ -709,7 +709,7 @@ def _brief(c, a, p, top):
         ink(c, x + w / 2, y + 4.4, value, 9.9, BOLD, "center")
         x += w
     c.rect(x, y, R - x, 26)
-    ink(c, x + 6, y + 15, "Trans alt: 18000′", 7.8)
+    ink(c, x + 6, y + 15, "TRANSITION ALT 18000", 7.8)
     equipment = {"VOR": "VOR", "NDB": "ADF"}[p["join"]["family"]]
     if p["design"].get("origin_facility"):
         equipment = "VOR/DME" + (" and ADF" if equipment == "ADF" else "")
@@ -747,7 +747,7 @@ def _gradient_table(c, p, top):
         c.line(L, yy, R, yy)
     for x in xs:
         c.line(x, top, x, top - 24)
-    ink(c, L + 4, top - 9, "Gnd speed-KT", 7.6)
+    ink(c, L + 4, top - 9, "GS kt  /  ft/min", 7.6)
     ink(c, L + 4, top - 21, climb_text(grad), 7.6)
     for x1, x2, k in zip(xs[1:-1], xs[2:], speeds):
         ink(c, (x1 + x2) / 2, top - 9, k, 7.8, REGULAR, "center")
@@ -811,14 +811,27 @@ def draw_departure(c, a, g, p, page, terrain, msa=None, vcoa=None, edition=None)
     went ("plan", "below" or "10-9A") and the note box in the plan.
     """
     c.saveState()
-    header(c, a, p["index"], "", edition=edition)
-    c.setFillColor(HexColor(BLACK))
-    c.rect(R - 20, TOP + 2.5, 20, 9.5, fill=1, stroke=0)
-    ink(c, R - 10, TOP + 4.8, "DP", 7.5, BOLD, "center", "#ffffff")
+    header(
+        c,
+        a,
+        p.get("chart_ref") or p["index"],
+        f"SID RWY {p['runway']}",
+        edition=edition,
+        layout="departure",
+    )
     y = _brief(c, a, p, TOP)
     c.setFillColor(HexColor(BLACK))
-    c.rect(W / 2 - 25, y - 13, 50, 10, fill=1, stroke=0)
-    ink(c, W / 2, y - 11, "OBSTACLE", 7.8, BOLD, "center", "#ffffff")
+    c.rect(W / 2 - 66, y - 13, 132, 10, fill=1, stroke=0)
+    ink(
+        c,
+        W / 2,
+        y - 11,
+        "STANDARD INSTRUMENT DEPARTURE",
+        6.6,
+        BOLD,
+        "center",
+        "#ffffff",
+    )
     # The supplied SKOWL plate uses a condensed display line for the DP name.
     c.saveState()
     c.translate(W / 2, y - 27)

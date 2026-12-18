@@ -36,7 +36,7 @@ VCOA = {
     "instructions": [
         "VCOA RWY 27: OBTAIN ATC APPROVAL FOR VCOA WHEN REQUESTING IFR CLEARANCE.",
         "CLIMB IN VISUAL CONDITIONS TO CROSS TF VOR/DME WESTBOUND AT OR ABOVE 6000, "
-        "THEN ON V11 TO OKN.",
+        "THEN ON W11 TO OKN.",
     ],
     "vcoa": {"ceiling_agl_ft": 5100, "visibility_sm": 3},
 }
@@ -92,25 +92,27 @@ def page_box(bbox):
 # --- text conventions ------------------------------------------------------------
 
 
-def test_8260_text_in_jeppesen_case_and_units():
+def test_8260_text_in_mixed_case_and_uk_units():
     assert body_text(
         "400-1 3/4 OR STANDARD WITH MINIMUM CLIMB OF 390 FT/NM TO 5000."
-    ) == ("400-1¾ or standard with minimum climb of 390′ per NM to 5,000′.")
+    ) == (
+        "400 ft / 2800 m or standard with minimum climb of 6.4% (390 ft/NM) to 5000 ft."
+    )
     assert plain(
         "TAKEOFF RWY 26: CLIMB ON HEADING 264° TO 1384, THEN CLIMBING RIGHT TURN "
         "DIRECT MTN VOR/DME. DO NOT EXCEED 120 KIAS UNTIL MTN VOR/DME."
     ) == (
-        "TAKE-OFF RWY 26: Climb on heading 264° to 1,384′, then climbing RIGHT "
+        "TAKE-OFF RWY 26: Climb on heading 264° to 1384 ft, then climbing RIGHT "
         "turn direct MTN VOR/DME. Do not exceed 120 KIAS until MTN VOR/DME."
     )
     assert plain(NOTES[0]) == (
-        "Rwy 27 Low, Close-in Obstacles: Obstacles 35′ and below. Crossing DER 12′ "
-        "above DER elev clears low, close-in obstacles."
+        "Rwy 27 Low, Close-in Obstacles: Obstacles 35 ft and below. Crossing DER "
+        "12 ft above DER elev clears low, close-in obstacles."
     )
     assert plain(NOTES[1]).startswith(
         "Rwy 27 Take-off Minimums Obstacles: Terrain/obstacles beginning 1.5 NM "
-        "from DER extending to 2.3 NM, LEFT and RIGHT of centerline, up to 1,284′ "
-        "MSL, 300′ above DER."
+        "from DER extending to 2.3 NM, LEFT and RIGHT of centre line, up to "
+        "1284 ft AMSL, 300 ft above DER."
     )
     # Station, airway and procedure names keep their capitals.
     assert plain("RWY 27: USE MORTON 1 DEPARTURE (10-3).") == (
@@ -137,7 +139,7 @@ def test_route_text_follows_8260_46k_phrasing():
         "CLIMB ON HEADING 270° TO 1384, THEN CLIMBING LEFT TURN DIRECT MTN VOR/DME."
     )
     assert "DO NOT EXCEED 120 KIAS UNTIL MTN VOR/DME." in text
-    assert "CLIMB IN HOLDING TO 6000, THEN ON V11 OUTBOUND 240° TO BEGGS." in text
+    assert "CLIMB IN HOLDING TO 6000, THEN ON W11 OUTBOUND 240° TO BEGGS." in text
 
 
 # --- 10-3 plan view --------------------------------------------------------------
@@ -194,12 +196,13 @@ def test_bold_labels_are_set_in_bold(tmp_path):
     assert "Bold" in span(page, "Rwy 27:")["font"]
     assert "Bold" not in span(page, "Standard with minimum climb")["font"]
     text = page.get_text()
-    assert "250′ per NM" in text and "FT/NM" not in text and "TAKEOFF" not in text
+    assert "4.1% (250 ft/NM)" in text and "FT/NM" not in text
+    assert "TAKEOFF" not in text and "′" not in text
 
 
 def test_turn_altitude_is_black_and_underlined(tmp_path):
     page, _ = render(tmp_path, departure())
-    s = span(page, "1384′")
+    s = span(page, "1384")
     assert s["color"] == 0x151515
     x0, _, x1, y1 = s["bbox"]
     rules = [
@@ -236,9 +239,9 @@ def test_direct_leg_has_track_and_distance(tmp_path):
 def test_hold_is_labelled_and_kept_clear_of_crossing_altitude(tmp_path):
     page, layout = render(tmp_path, departure(hold=HOLD, obstacle_notes=[]))
     text = page.get_text()
-    for label in ("060°", "1 Min", "MAX 175 KT", "Climb in hold to", "6000′"):
+    for label in ("060°", "1 Min", "MAX 175 KT", "Climb in hold to", "6000"):
         assert label in text
-    crossing = page_box(span(page, "5000′")["bbox"])
+    crossing = page_box(span(page, "5000")["bbox"])
     assert not crossing.intersects(layout["track"])
 
 
@@ -256,7 +259,7 @@ def test_highest_terrain_is_arrowed(tmp_path):
     row = int((-3 * NM - terrain.z0) / terrain.step)
     terrain.elev[row - 2 : row + 3, col - 2 : col + 3] = 1100.0
     page, _ = render(tmp_path, departure(obstacle_notes=[]), terrain)
-    assert any(s["text"].strip() in ("3609′", "3608′") for s in spans(page))
+    assert any(s["text"].strip() in ("3609", "3608") for s in spans(page))
 
 
 def test_halo_labels_extract_once(tmp_path):

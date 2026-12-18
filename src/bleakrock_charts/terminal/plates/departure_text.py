@@ -1,10 +1,11 @@
-"""Jeppesen presentation of FAA Order 8260.46K departure text.
+"""UK AIP presentation of the departure text.
 
-The departure designer stores takeoff minimums, obstacle notes, route and VCOA
-instructions in the 8260.46K (FAA Form 8260-15) upper-case form. The plates
-print the same content, in the same order, in Jeppesen mixed case: "Rwy 27:",
-RIGHT/LEFT turn words in capitals, altitudes and heights in feet with a prime
-("1,384′"), "390′ per NM" climb gradients and "400-1¾" ceiling-visibility.
+The departure designer stores take-off minima, obstacle notes, route and VCOA
+instructions in an upper-case form. The plates print the same content, in the
+same order, in the UK AIP's mixed case: "Rwy 27:", RIGHT/LEFT turn words in
+capitals, altitudes in feet without commas ("1384 ft"), climb gradients in
+per cent with the ft/NM figure ("6.4% (390 ft/NM)") and visibility in metres
+("400 ft / 2800 m").
 
 The labels 8260.46K ¶2-1-1.l(2)-(3) prints bold/underlined are set in bold
 type by splitting each paragraph into regular and bold runs.
@@ -16,11 +17,13 @@ from fractions import Fraction
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from bleakrock_charts.terminal.plates.type import BOLD, REGULAR, ink
+from bleakrock_charts.uk import gradient as gradient_text
+from bleakrock_charts.uk import visibility_m
 
 # Template words of departure.py, departure_radial.py and the 8260.46K
 # standard notes. Words outside this list (station identifiers, airway
 # names, airport and procedure names) keep their capitals, as on Jeppesen
-# charts ("Use MORTON 1 DEPARTURE", "at or above 6,000′, then on V11").
+# charts ("Use MORTON 1A", "at or above 6000 ft, then on W11").
 _LOWER = set(
     """
     A ABOVE ADVISE ALL AN AND APPROVAL ARE AT BEFORE BEGINNING BELOW BY CHART
@@ -37,14 +40,9 @@ _LOWER = set(
     """.split()
 )
 _UPPER = set(
-    "ATC DER DME IFR KIAS KT MSL AGL NDB NM SM VCOA VOR VOR/DME RIGHT LEFT".split()
+    "ATC DER DME IFR KIAS KT MSL AMSL AGL NDB NM SM VCOA VOR VOR/DME RIGHT LEFT".split()
 )
 _SPECIAL = {"RWY": "Rwy", "RWYS": "Rwys", "TAKEOFF": "take-off"}
-_FRACTIONS = {
-    Fraction(1, 4): "¼",
-    Fraction(1, 2): "½",
-    Fraction(3, 4): "¾",
-}
 
 _RUNWAYS = r"(?:\d{1,2}[LRC]?(?:(?:, ?|/| AND )\d{1,2}[LRC]?)*)"
 # Labels that 8260.46K ¶2-1-1.l(2)-(3) prints bold/underlined.
@@ -83,24 +81,19 @@ def label_text(label):
 
 
 def feet_text(value):
-    """Feet with thousands separators and a prime: 1384 -> "1,384′"."""
+    """Feet in UK AIP form, no thousands separator: 1384 -> "1384 ft"."""
     n = float(str(value).replace(",", ""))
-    return f"{round(n):,}′" if n >= 100 or n == round(n) else f"{n:g}′"
+    return f"{round(n)} ft" if n >= 100 or n == round(n) else f"{n:g} ft"
 
 
 def visibility_text(value):
-    """Statute miles with Jeppesen vulgar fractions: 1.75 -> "1¾"."""
-    n = Fraction(str(value)).limit_denominator(8)
-    whole, rest = divmod(n.numerator, n.denominator)
-    rest = Fraction(rest, n.denominator)
-    if not rest:
-        return str(whole)
-    glyph = _FRACTIONS.get(rest, f"{rest.numerator}/{rest.denominator}")
-    return (str(whole) if whole else "") + glyph
+    """A statute-mile design visibility as metres: 1.75 -> "2800 m"."""
+    return visibility_m(Fraction(str(value)).limit_denominator(8))
 
 
 def climb_text(gradient):
-    return f"{gradient}′ per NM"
+    """A climb gradient: "6.4% (390 ft/NM)"."""
+    return gradient_text(float(str(gradient).replace(",", "")))
 
 
 def _vis_match(m):
@@ -136,7 +129,7 @@ def _sentences(text):
 
 
 def body_text(text):
-    """8260.46K departure text in Jeppesen case, units and fractions."""
+    """Departure text in UK AIP case and units."""
     s = str(text).replace("°G", "°")
     # Ceiling-visibility pairs before any other number ("400-1 3/4").
     held = []
@@ -149,7 +142,7 @@ def body_text(text):
         r"\b(\d{3,5})-(?:(\d+) (\d/\d)|(\d/\d)|(\d+(?:\.\d+)?))(?![\d/])",
         lambda m: hold(
             m[1]
-            + "-"
+            + " ft / "
             + visibility_text(
                 Fraction(int(m[2] or 0)) + Fraction(m[3] or m[4] or m[5] or 0)
             )
@@ -175,9 +168,12 @@ def body_text(text):
         s,
     )
     s = re.sub(r"\b(?:(\d+) )?(\d/\d)\b", lambda m: hold(_vis_match(m)), s)
-    s = re.sub(r"[A-Za-z][A-Za-z/\-]*", lambda m: _word(m[0]), s)
+    s = re.sub(r"\bMSL\b", "AMSL", s)
+    # A route letter after a digit (MORTON 1A) is part of the designator.
+    s = re.sub(r"(?<!\d)[A-Za-z][A-Za-z/\-]*", lambda m: _word(m[0]), s)
     s = re.sub(r"\x00(\d+)\x00", lambda m: held[int(m[1])], s)
-    return s
+    # British spelling in the published text.
+    return re.sub(r"\bcenterline\b", "centre line", s)
 
 
 def runs(text):

@@ -38,7 +38,7 @@ def test_packaged_catalogs_load():
 
 
 def v16(data):
-    return next(r for r in data["intersection_routes"] if r["id"] == "V16")
+    return next(r for r in data["intersection_routes"] if r["id"] == "W16")
 
 
 @pytest.mark.parametrize(

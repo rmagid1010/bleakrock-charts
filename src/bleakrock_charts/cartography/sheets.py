@@ -11,15 +11,9 @@ from shapely.ops import unary_union
 
 from bleakrock_charts.branding import credit_document
 from bleakrock_charts.cartography.aviation_symbols import (
-    FLOOR_700_TINT,
-    FLOOR_1200_TINT,
     SECTIONAL_ROSE_RADIUS,
-    SURFACE_DASH,
-    SURFACE_LINE,
-    SURFACE_WIDTH,
     VIGNETTE_STEPS,
     VIGNETTE_WIDTH,
-    draw_class_g_notes,
     draw_obstructions,
     draw_vfr_facilities,
     vignette_alpha,
@@ -79,7 +73,7 @@ from bleakrock_charts.cartography.ifr_symbols import (
     route_ink,
 )
 from bleakrock_charts.cartography.names import names_for_chart
-from bleakrock_charts.cartography.sectional_airways import draw_victor_airways
+from bleakrock_charts.cartography.sectional_airways import draw_route_designators
 from bleakrock_charts.cartography.terrain import (
     highest_measured,
     make_base,
@@ -91,7 +85,9 @@ from bleakrock_charts.cartography.topographic_labels import (
     draw_contour_values,
     draw_maximum_elevation_figures,
 )
+from bleakrock_charts.cartography.uk_airspace import draw_vfr_airspace
 from bleakrock_charts.enroute.network import FT, NM
+from bleakrock_charts.uk import level
 
 
 class Map:
@@ -639,21 +635,19 @@ def planning_routes(c, mp, legs, labels):
         name = leg["name"]
         mea = leg.get("mea_ft")
         moca = leg.get("moca_ft")
-        lines = [str(mea) if mea is not None else "MEA N/E"]
+        lines = [level(mea) if mea is not None else "MEA N/E"]
         if moca_published(leg):
-            lines.append("*" + str(moca))
+            lines.append("*" + level(moca))
         width = max(
             23,
-            stringWidth(name, BOLD if victor else MEDIUM, 8 if victor else COURSE_SIZE)
-            + 7,
+            stringWidth(name, BOLD, 8) + 7,
             max(stringWidth(s, ALTITUDE_FONT, FIX_SIZE) for s in lines) + 4,
         )
         # Try the line first, then a flush or leadered data group in congestion.
-        plaque_font = BOLD if victor else MEDIUM
-        plaque_size = 8 if victor else COURSE_SIZE
-        plaque_w = stringWidth(name, plaque_font, plaque_size) + (
-            4.6 if victor else 3.4
-        )
+        # ENR 6: one designator box style for every route family.
+        plaque_font = BOLD
+        plaque_size = 8
+        plaque_w = stringWidth(name, plaque_font, plaque_size) + 4.6
         # Mate each row to its own footprint. One enclosing rectangle is too
         # coarse for the short colored legs departing a busy junction.
         heights = [
@@ -727,18 +721,11 @@ def planning_routes(c, mp, legs, labels):
         c.saveState()
         c.translate(cx, cy)
         c.rotate(angle)
-        plaque_h = 7.2 if victor else 7.9
-        stroke(c, ink, 0.72)
-        fill(c, ink if victor else WHITE)
-        c.rect(
-            -plaque_w / 2,
-            -plaque_h / 2,
-            plaque_w,
-            plaque_h,
-            fill=1,
-            stroke=int(not victor),
-        )
-        centered(c, 0, 0, name, plaque_size, WHITE if victor else ink, plaque_font)
+        plaque_h = 7.9
+        stroke(c, ink, 0.6)
+        fill(c, WHITE)
+        c.rect(-plaque_w / 2, -plaque_h / 2, plaque_w, plaque_h, fill=1, stroke=1)
+        centered(c, 0, 0, name, plaque_size, ink, plaque_font)
         for i, s in enumerate(reversed(lines)):
             text(c, 0, 5.9 + i * 6.6, s, FIX_SIZE, ink, ALTITUDE_FONT, "center", 0.6)
         mileage = str(math.floor(leg.get("station_total_nm", leg["nm"]) + 0.5))
@@ -986,6 +973,34 @@ def class_g_screen(c, mp, shape):
     c.restoreState()
 
 
+TMA_INK = "#8e7fb8"  # ENR 6 prints CTR/CTA boundaries in a light violet
+
+
+def enr_terminal_areas(c, mp, terminals):
+    """CTR and CTA boundaries with their names, as ENR 6 shows terminal CAS."""
+    for t in terminals:
+        for shape, dash in ((t["shape"], None), (t["surface_shape"], (3, 2))):
+            c.saveState()
+            stroke(c, TMA_INK, 0.8)
+            if dash:
+                c.setDash(*dash)
+            c.drawPath(poly_path(c, mp, shape), fill=0, stroke=1)
+            c.restoreState()
+        x0, z0, x1, z1 = t["shape"].bounds
+        x, y = mp.point((x0 + x1) / 2, z0)
+        text(
+            c,
+            x,
+            y + 3,
+            t["airport"]["name"].upper() + " CTA",
+            5.6,
+            TMA_INK,
+            "Helvetica-Bold",
+            "center",
+            halo=0.8,
+        )
+
+
 OROCA_MARGIN_NM = 4
 OROCA_CLEARANCE_FT = 2000  # Mountainous area (CUG p. 71).
 OROCA_ALLOWANCE_FT = 300  # The airway design's vegetation and structure allowance.
@@ -1159,9 +1174,9 @@ def render_chart(
     width, height = mp.right + 23, mp.top + 32
     c = Canvas(str(outfile), pagesize=(width, height), pageCompression=1)
     title = "Bleakrock " + (
-        "Sectional Aeronautical Chart"
+        "Aeronautical Chart ICAO 1:250 000"
         if kind == "vfr"
-        else "Low Altitude Enroute Chart"
+        else "ENR 6 En-route Chart ICAO - Lower ATS Routes"
     )
     c.setTitle(title)
     credit_document(c, chart_edition(data))
@@ -1178,7 +1193,7 @@ def render_chart(
     c.drawImage(ImageReader(base), mp.left, mp.bottom, mp.width, mp.height)
     legs, terminals, low, high = design
     if fiction and kind == "ifr":
-        class_g_screen(c, mp, class_g_area(mp.bounds, low, high))
+        enr_terminal_areas(c, mp, terminals)
     grid(c, mp, kind)
     c.saveState()
     p = c.beginPath()
@@ -1188,14 +1203,7 @@ def render_chart(
     if kind == "vfr":
         river_paths(c, mp, data)
         if fiction:
-            floor_band(c, mp, high, FLOOR_1200_TINT, low)
-            floor_band(c, mp, low, FLOOR_700_TINT)
-            surface = unary_union([t["surface_shape"] for t in terminals])
-            c.saveState()
-            stroke(c, SURFACE_LINE, SURFACE_WIDTH)
-            c.setDash(*SURFACE_DASH)
-            c.drawPath(poly_path(c, mp, surface), fill=0, stroke=1)
-            c.restoreState()
+            draw_vfr_airspace(c, mp, terminals, high, data["airports"], labels)
             for t in terminals:
                 reserve_line(labels, mp, t["surface_shape"].exterior.coords, 1.15)
     for site in data["airports"]:
@@ -1211,7 +1219,7 @@ def render_chart(
         for site in data["airports"]:
             if site.get("runways"):
                 labels.protect(*mp.point(site["x"], site["z"]), 7)
-        draw_victor_airways(c, mp, legs, labels)
+        draw_route_designators(c, mp, legs, labels)
     station_notes = {}
     if kind == "ifr" and maxima is not None:
         # Display-grid terrain can miss a summit: chart OROCAs only from the
@@ -1250,8 +1258,6 @@ def render_chart(
         )
         # After the airports and their tint restoration: IAC 2 §3.9.1.
         draw_obstructions(c, mp, data.get("towers", []), labels)
-        if fiction:
-            draw_class_g_notes(c, mp, low, high, labels)
         c.saveState()
         c.clipPath(footprint_clip, stroke=0, fillMode=0)
         if points:
@@ -1285,7 +1291,7 @@ def render_chart(
         c,
         mp.right,
         mp.top + 17,
-        "BLEAKROCK ISLAND     /     " + ("VFR" if kind == "vfr" else "IFR LOW"),
+        "BLEAKROCK FIR     /     " + ("VFR" if kind == "vfr" else "LOWER ATS ROUTES"),
         8,
         INK,
         "Helvetica-Bold",
@@ -1295,7 +1301,7 @@ def render_chart(
         c,
         mp.left,
         8,
-        "Grid distances in nautical miles",
+        "Distances in nautical miles  •  Elevations and altitudes in feet AMSL",
         7.5,
         GRAY,
     )

@@ -176,7 +176,7 @@
         <div class="fpl-body" role="tabpanel" id="fpl-route" aria-labelledby="tab-route">
           <form id="route-form">
             <label for="route-text">Route</label>
-            <textarea id="route-text" rows="3" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="APT:MTN V11 VOR:BS V15 APT:ESL" aria-describedby="route-help"></textarea>
+            <textarea id="route-text" rows="3" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="APT:MTN W11 VOR:BS W15 APT:ESL" aria-describedby="route-help"></textarea>
             <div class="route-buttons">
               <button type="submit" class="action">Update route</button>
               <button type="button" class="text-link" id="route-reverse"><svg class="icon" aria-hidden="true"><use href="#i-arrow-down-up"/></svg>Reverse</button>
@@ -189,7 +189,7 @@
             <ul>
               <li>Separate fixes and airways with spaces. Fixes with no airway between them are flown direct.</li>
               <li>Airports, VORs and NDBs that share an identifier take a type: <code>APT:MTN</code>, <code>VOR:MTN</code>, <code>NDB:MTN</code>. A bare <code>MTN</code> is read as the airport at either end of the route and as the airway's station type next to an airway.</li>
-              <li>Intersections by name: <code>TAVRI</code>. Airways between two of their fixes: <code>BS V13 OKN</code>.</li>
+              <li>Intersections by name: <code>TAVRI</code>. Airways between two of their fixes: <code>BS W13 OKN</code>.</li>
               <li>Use the five-letter code for a VFR reporting point, such as <code>VPTCR</code> for Three Corners. Airport checkpoints keep their airport code, such as <code>APT:CW</code> for Crowe.</li>
               <li>Points: grid position as printed on the plates, <code>N2.41W11.07</code> (kilometres), or a VOR radial and distance, <code>OKN163027</code> (OKN R-163, 27 NM).</li>
             </ul>

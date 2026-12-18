@@ -10,8 +10,11 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 INK = "#252421"
 BLUE = "#076390"
 MAGENTA = "#86395e"
-BROWN = "#83603d"
-IAP_GREEN = "#236e37"
+# En-route ink, NATS ENR 6 style: every route, navaid and aerodrome is navy;
+# aerodromes without an instrument approach are a lighter blue-grey.
+NAVY = "#1d2d6e"
+BROWN = "#5b6aa3"
+IAP_GREEN = NAVY
 WATER = "#3986a7"
 GRAY = "#595d59"
 WHITE = "#ffffff"

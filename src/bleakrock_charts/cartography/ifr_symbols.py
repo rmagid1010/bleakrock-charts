@@ -1,4 +1,12 @@
-"""Low-enroute print symbols. All measurements are in PostScript points."""
+"""En-route chart print symbols, NATS ENR 6 style. Measurements are in points.
+
+The UK AIP ENR 6 Lower ATS Routes charts print every route, navaid,
+significant point and aerodrome in one navy ink on white land and a pale blue
+sea. Routes are single lines of one weight with the designator in a white box;
+navaid boxes give name, frequency, identifier and DME channel (no Morse). An
+open triangle is an on-request reporting point and a filled one compulsory
+(ICAO Annex 4 Appendix 2).
+"""
 
 import math
 from collections import defaultdict
@@ -12,31 +20,29 @@ from bleakrock_charts.cartography.drawing import (
     enroute_leader,
     fill,
     line,
-    morse,
     morse_rows,
-    morse_width,
     polygon,
     stroke,
     text,
 )
 from bleakrock_charts.fonts import register_faces
-from bleakrock_charts.frequencies import dme_channel, mhz
+from bleakrock_charts.uk import channel as uk_channel
+from bleakrock_charts.uk import level, nav_mhz
 
 MEDIUM = "BleakrockEnroute-Medium"
 ALTITUDE_FONT = "BleakrockEnroute-Semibold"
 BOLD = "Jost-Bold"
 register_faces(MEDIUM, ALTITUDE_FONT, BOLD)
 
-BLACK = "#231f20"
-LF_BAND = "#cfc0b0"
-VICTOR_WIDTH = 1.44
-LF_WIDTH = 4.32
+BLACK = "#1d2d6e"  # NATS navy
+LF_BAND = BLACK
+VICTOR_WIDTH = 1.0
+LF_WIDTH = 1.0
 ROSE_RADIUS = 36  # One-inch medium rose.
-# Uncontrolled airspace screen sampled from the Alaska L-1/L-2 PDFs (#E4DCD2;
-# L-2 legend: "Shaded area (brown) indicates uncontrolled airspace").
-CLASS_G_SCREEN = "#e4dcd2"
-# OROCA numerals: the L-1 PDF prints them in the 25% brown screen.
-OROCA_INK = LF_BAND
+# ENR 6 does not screen Class G; the screen sample is plain white.
+CLASS_G_SCREEN = "#ffffff"
+# Area minimum altitudes in a light navy screen.
+OROCA_INK = "#a3acd3"
 NDB_RADIUS = 6.3
 NDB_NORTH_ARROW = 17.5  # About 2.8 symbol radii, as on the issued L-1.
 TBAR_WIDTH = 1.08  # IAC 1 Appendix 49: .015 in.
@@ -130,15 +136,14 @@ def makeup_arrow(c, x, y, ux, uy, ref, repeat):
 
 
 def channel_text(site):
-    """DME channel for a VOR/DME box: "92", or "74(Y)" in Y mode (IAC 1 §3.7.4.6.2)."""
+    """DME channel for a VOR/DME box, UK AIP form: "CH92X", "CH74Y"."""
     if not (site.get("vor") and site.get("dme_available")):
         return ""
-    channel = dme_channel(site["vor"])
-    return channel[:-1] + "(Y)" if channel.endswith("Y") else channel
+    return uk_channel(site["vor"])
 
 
 class EnroutePlate(Label):
-    """IAC 1 §3.7.4.6 common box for stations sharing their name and ID.
+    """ENR 6 navaid box, one for stations sharing their name and ID.
 
     ``notes`` are (text, ink) rows of MCA/MTA restrictions printed next to
     the box (IAC 1 §3.7.8.3.7, figure 3.171), on the side away from the
@@ -151,16 +156,12 @@ class EnroutePlate(Label):
         self.name = site["name"].upper()
         self.ident_text = site["ident"]
         self.code = morse_rows(self.ident_text)
-        self.frequency = mhz(site["vor"]) if self.vhf else str(int(site["ndb"]))
+        self.frequency = nav_mhz(site["vor"]) if self.vhf else str(int(site["ndb"]))
         self.channel = channel_text(site)
         self.lf = str(int(site["ndb"])) if self.vhf and site.get("ndb") else ""
         self.notes = list(notes)
         self.notes_on_top = False
-        self.data_width = (
-            stringWidth(self.radio_text, MEDIUM, COURSE_SIZE)
-            + 2.4
-            + morse_width(self.code, 0.88)
-        )
+        self.data_width = stringWidth(self.radio_text, MEDIUM, COURSE_SIZE)
         super().__init__(
             x,
             y,
@@ -203,33 +204,17 @@ class EnroutePlate(Label):
 
     def paint(self, c, x, y, w, h):
         bx, by, bw, bh = self._box_rect(x, y, w, h)
-        stroke(c, self.ink, 0.504)
-        c.roundRect(bx, by, bw, bh, 2.7, stroke=1, fill=0)
+        stroke(c, self.ink, 0.6)
+        fill(c, WHITE)
+        c.rect(bx, by, bw, bh, stroke=1, fill=1)
         mid = bx + bw / 2
         centered(c, mid, by + bh - 5.1, self.name, COURSE_SIZE, self.ink)
         cy = by + bh - 12.8
         left = mid - self.data_width / 2
-        freq_width = stringWidth(self.frequency, MEDIUM, COURSE_SIZE)
         baseline = cy - COURSE_SIZE * CAP / 2
         text(c, left, baseline, self.radio_text, COURSE_SIZE, self.ink, MEDIUM)
-        # Underlined: no voice. A DME channel is never underlined.
-        line(
-            c, left, baseline - 0.7, left + freq_width, baseline - 0.7, self.ink, 0.504
-        )
-        morse(
-            c,
-            left + stringWidth(self.radio_text, MEDIUM, COURSE_SIZE) + 2.4,
-            cy,
-            self.code,
-            self.ink,
-            0.88,
-        )
         if self.lf:
-            centered(c, mid, cy - 7.6, self.lf, COURSE_SIZE, BROWN)
-            half = stringWidth(self.lf, MEDIUM, COURSE_SIZE) / 2
-            line(
-                c, mid - half, baseline - 8.3, mid + half, baseline - 8.3, BROWN, 0.504
-            )
+            centered(c, mid, cy - 7.6, "NDB " + self.lf, COURSE_SIZE, self.ink)
         if self.notes:
             top = by - NOTE_GAP if not self.notes_on_top else y + h
             for i, (s, ink) in enumerate(self.notes):
@@ -283,7 +268,8 @@ def grid_cardinal(course):
 
 
 def route_ink(route):
-    return BLACK if route.upper().startswith("V") else BROWN
+    """Every ATS route prints in the one navy ink."""
+    return BLACK
 
 
 def _route_parts(route):
@@ -297,7 +283,7 @@ def mca_lines(entries):
     One altitude per route and direction is charted: the highest, which also
     satisfies each lower transition-specific value in the airway register.
     Routes of one family with the same altitude and direction share a line,
-    as IAC 1 §3.7.8.3.7 allows ("V11-181-238 6800W").
+    as IAC 1 §3.7.8.3.7 allows ("W11-181-238 6800W").
     """
     highest = {}
     for route, altitude, direction in entries:
@@ -312,7 +298,7 @@ def mca_lines(entries):
         groups.items(), key=lambda g: (g[0][0], sorted(g[1], key=_num)[0], g[0][1])
     ):
         idents = head + "-".join(sorted(numbers, key=_num))
-        rows.append((f"{idents} {altitude}{direction}", route_ink(head)))
+        rows.append((f"{idents} {level(altitude)}{direction}", route_ink(head)))
     return rows
 
 
@@ -321,9 +307,9 @@ def _num(value):
 
 
 def mta_line(from_route, in_direction, to_route, out_direction, altitude):
-    """IAC 1 Appendix 49 form: "V32 W to V257 N 11000"."""
+    """Turn restriction: "W11 W to W15 N 11000"; FL above the TA."""
     return (
-        f"{from_route} {in_direction} to {to_route} {out_direction} {altitude}",
+        f"{from_route} {in_direction} to {to_route} {out_direction} {level(altitude)}",
         route_ink(to_route),
     )
 
@@ -376,29 +362,26 @@ HARD_SURFACES = ("paved", "asphalt", "concrete", "bitumen", "chip seal", "tar")
 
 
 def airport_data(site):
-    """Elevation, lighting and longest runway: "1937 L 35", "155 - 20s".
+    """Elevation and longest runway in metres: "1937 1068", "155 610G".
 
-    The runway length is in hundreds of feet with 70 ft as the division
-    point. A soft (not hard-surfaced) longest runway takes a small "s".
-    "L" means runway lights operate sunset to sunrise (in Deadstick they
-    come on automatically at night and in fog); "-" means no lighting.
+    Elevation in feet AMSL. The runway is in metres, as the UK AIP gives
+    dimensions; an unpaved longest runway takes "G" (grass or gravel).
     """
     elevation = str(round(site["elevation_m"] * FT_PER_M))
     runways = site.get("runways") or []
     if not runways:
         return elevation
     rw = max(runways, key=lambda r: r["length_m"])
-    length = str(int((rw["length_m"] * FT_PER_M + 30) // 100))
+    length = str(round(rw["length_m"]))
     if rw.get("surface", "").lower() not in HARD_SURFACES:
-        length += "s"
-    lights = "L" if site.get("runway_lighting") else "-"
-    return f"{elevation} {lights} {length}"
+        length += "G"
+    return f"{elevation} {length}"
 
 
 def airport_rows(site, ink):
-    """Airport name (mixed case) above its data line, both .06 in."""
+    """Aerodrome name in capitals above its data line."""
     return [
-        (site["name"], FIX_SIZE, ink, MEDIUM),
+        (site["name"].upper(), FIX_SIZE, ink, MEDIUM),
         (airport_data(site), FIX_SIZE, ink, MEDIUM),
     ]
 
@@ -422,18 +405,14 @@ def fix_triangle(c, x, y):
 
 
 def airway_sample(c, x, y, victor, ident):
-    """A short airway with its identifier plaque, as charted."""
-    if victor:
-        line(c, x - 13, y, x + 13, y, BLACK, VICTOR_WIDTH)
-    else:
-        line(c, x - 13, y, x + 13, y, LF_BAND, LF_WIDTH)
-    font, size = (BOLD, 8) if victor else (MEDIUM, COURSE_SIZE)
-    w = stringWidth(ident, font, size) + (4.6 if victor else 3.4)
-    h = 7.2 if victor else 7.9
-    stroke(c, BLACK if victor else BROWN, 0.72)
-    fill(c, BLACK if victor else WHITE)
-    c.rect(x - w / 2, y - h / 2, w, h, fill=1, stroke=int(not victor))
-    centered(c, x, y, ident, size, WHITE if victor else BROWN, font)
+    """A short ATS route with its designator box, as charted."""
+    line(c, x - 13, y, x + 13, y, BLACK, VICTOR_WIDTH)
+    w = stringWidth(ident, BOLD, 8) + 4.6
+    h = 7.9
+    stroke(c, BLACK, 0.6)
+    fill(c, WHITE)
+    c.rect(x - w / 2, y - h / 2, w, h, fill=1, stroke=1)
+    centered(c, x, y, ident, 8, BLACK, BOLD)
 
 
 def mileage_sample(c, x, y, value="25"):
@@ -465,9 +444,13 @@ def leader_sample(c, x, y):
 
 
 def screen_sample(c, x, y, uncontrolled):
-    stroke(c, "#98a5a6", 0.5)
-    fill(c, CLASS_G_SCREEN if uncontrolled else WHITE)
-    c.rect(x - 12, y - 5, 24, 10, fill=1, stroke=1)
+    """Legend sample of terminal CAS: solid CTA and dashed CTR boundaries."""
+    stroke(c, "#8e7fb8", 0.8)
+    c.line(x - 12, y + 3, x + 12, y + 3)
+    c.saveState()
+    c.setDash(3, 2)
+    c.line(x - 12, y - 3, x + 12, y - 3)
+    c.restoreState()
 
 
 def oroca_sample(c, x, y, value=12500, size=16):

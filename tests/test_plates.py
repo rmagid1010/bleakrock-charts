@@ -16,7 +16,7 @@ from bleakrock_charts.terminal.plates.approach_page import draw_approach
 from bleakrock_charts.terminal.plates.book import build_book
 from bleakrock_charts.terminal.plates.map import NM
 from bleakrock_charts.terminal.plates.odp_page import draw_departure
-from bleakrock_charts.terminal.plates.type import H, W, mhz, radio_frequency
+from bleakrock_charts.terminal.plates.type import H, W, com, mhz, radio_frequency
 
 AIRPORT = "Testfield"
 
@@ -155,7 +155,7 @@ def _leg(kind, start, end, altitude):
 
 
 def approach():
-    feeder = _fix("FEEDER", "MTN", -12 * NM, 6000, "V11 at Morton MTN VOR/DME")
+    feeder = _fix("FEEDER", "MTN", -12 * NM, 6000, "W11 at Morton MTN VOR/DME")
     initial = _fix("IAF/IF", "D5.0", -7 * NM, 4000, "MTN R-090 / 5.0 DME")
     final = _fix("FAF", "D8.0", -4 * NM, 3000, "MTN R-090 / 8.0 DME")
     missed = _fix("MAP", "D11.5", -0.5 * NM, 1500, "MTN R-090 / 11.5 DME")
@@ -174,7 +174,7 @@ def approach():
         "facility": dict(VOR),
         "fixes": [feeder, initial, final, missed, hold],
         "course_deg": 90.0,
-        "feeder_airway": "V11",
+        "feeder_airway": "W11",
         "if_hold": {
             "fix": "D5.0",
             "inbound_deg": 90.0,
@@ -243,7 +243,7 @@ def graphic_departure():
             "x": station[0],
             "z": station[1],
             "altitude_ft": 5000,
-            "airway": "V11",
+            "airway": "W11",
             "toward": "Beggs",
             "course_deg": 240,
             "family": "VOR",
@@ -301,12 +301,13 @@ def page_text(path):
 
 
 def test_frequency_formatter():
-    assert mhz(122.8) == "122.8"
-    assert mhz(114.5) == "114.5"
+    # UK AIP: navaid frequencies to two decimals, communications to three.
+    assert mhz(114.5) == "114.50"
     assert mhz(109.55) == "109.55"
     assert mhz("112.75") == "112.75"
-    assert mhz(118) == "118.0"
-    assert radio_frequency(114.5, "VOR") == "114.5"
+    assert com(122.8) == "122.800"
+    assert com(118) == "118.000"
+    assert radio_frequency(114.5, "VOR") == "114.50"
     assert radio_frequency(393, "NDB") == "393"
     assert radio_frequency(506.0, "NDB") == "506"
 
@@ -322,9 +323,9 @@ def test_airport_page_renders_routing_and_unicom(tmp_path):
         c.showPage()
     c.save()
     text = " ".join(page_text(path))
-    assert "122.8" in text
-    assert "MTN VOR/DME 114.5 MHz." in text
-    assert "TAKE-OFF MINIMUMS" in text and "SIMULATION ONLY" in text
+    assert "A/G" in text and "122.800" in text
+    assert "MTN VOR/DME 114.50 MHz." in text
+    assert "TAKE-OFF MINIMA" in text and "SIMULATION ONLY" in text
 
 
 def test_approach_and_departure_pages_render(tmp_path):
@@ -339,10 +340,10 @@ def test_approach_and_departure_pages_render(tmp_path):
     c.showPage()
     c.save()
     approach_text, departure_text = page_text(path)
-    for expected in ("VOR/DME RWY 09", "13-1", "114.5", "122.8", "MDA(H)"):
+    for expected in ("VOR/DME RWY 09", "114.50", "122.800", "OCA(H)"):
         assert expected in approach_text
-    assert "114.50" not in approach_text and "122.80" not in approach_text
-    for expected in ("MORTON 1 DEPARTURE", "(RWY 27)", "TAKE-OFF MINIMUMS", "114.5"):
+    assert "MDA" not in approach_text
+    for expected in ("MORTON 1 DEPARTURE", "(RWY 27)", "TAKE-OFF MINIMUMS", "114.50"):
         assert expected in departure_text
 
 
@@ -367,17 +368,16 @@ def test_book_bookmarks_index_links_and_page_sequence(book):
     assert [p["index"] for p in entry["apps"]] == ["13-1"]
     with pymupdf.open(path) as document:
         toc = document.get_toc()
-        diagrams = [title for level, title, _ in toc if "Airport" in title][1:]
-        assert toc[0] == [1, "Airport index", 1]
+        diagrams = [title for level, title, _ in toc if "Aerodrome chart" in title]
+        assert toc[0] == [1, "Aerodrome index", 1]
         assert toc[1] == [1, "Testfield  TF", 2]
         assert [title for _, title, _ in toc[2:]] == [
             *diagrams,
-            "10-3 MORTON 1 DEPARTURE",
-            "13-1 VOR/DME RWY 09",
+            "AD 2.TF-6-1 MORTON 1A",
+            "AD 2.TF-8-1 VOR/DME RWY 09",
         ]
-        assert diagrams[0] == "10-9 Airport diagram"
-        assert all(t.startswith("10-9A ") for t in diagrams[1:])
-        # Each bookmark lands on the page that carries its own chart index.
+        assert diagrams == ["AD 2.TF-2-1 Aerodrome chart"]
+        # Each bookmark lands on the page that carries its own AIP reference.
         for level, title, page in toc[2:]:
             assert level == 2
             index = title.split()[0]
@@ -386,9 +386,9 @@ def test_book_bookmarks_index_links_and_page_sequence(book):
         assert len(document) == toc[-1][2]
         index_page = document[0]
         text = index_page.get_text()
-        assert "AIRPORT INDEX" in text and "BUILD 12345" in text
-        assert "13-1  VOR/DME RWY 09" in text
+        assert "AERODROME INDEX" in text and "BUILD 12345" in text
+        assert "8-1  VOR/DME RWY 09" in text
         links = [link for link in index_page.get_links() if "page" in link]
         assert [link["page"] for link in links] == [1]  # zero-based page 2
         approach_page = document[toc[-1][2] - 1].get_text()
-        assert "114.5" in approach_page and "122.8" in approach_page
+        assert "114.50" in approach_page and "122.800" in approach_page

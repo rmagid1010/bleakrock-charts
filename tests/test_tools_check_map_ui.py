@@ -488,7 +488,7 @@ def test_saved_weather_import(fixture_site):
             "Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{window.copied=s}}})"
         )
         expect = playwright.expect
-        link = url + "vfr/?route=APT:MTN+V11+APT:OKN&fpl=flight"
+        link = url + "vfr/?route=APT:MTN+W11+APT:OKN&fpl=flight"
         page.goto(link)
         status = page.locator("#weather-status")
         wind = page.locator(".leg-wind")
@@ -701,7 +701,7 @@ def test_table_fetch_failures_and_switching_aircraft(fixture_site):
             "**/performance/catalog.json*", lambda req: req.fulfill(json=catalog)
         )
         page.route(f"**/{stock}.json", lambda req: req.fulfill(status=503), times=1)
-        page.goto(url + "airport/bc/?route=MTN+V11+OKN&fpl=flight")
+        page.goto(url + "airport/bc/?route=MTN+W11+OKN&fpl=flight")
         expect(page.locator("#retry-flight")).to_be_visible()
         expect(page.locator("#navlog-total")).to_have_text("32.9 NM")
         expect(page.locator("#fpl-navlog [data-total=fuel]")).to_have_text("—")

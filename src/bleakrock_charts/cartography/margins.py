@@ -37,7 +37,7 @@ from bleakrock_charts.cartography.sectional_airways import legend_sample
 from bleakrock_charts.cartography.terrain import TINTS
 from bleakrock_charts.edition import ChartEdition
 from bleakrock_charts.enroute.network import FT, NM
-from bleakrock_charts.frequencies import mhz
+from bleakrock_charts.uk import nav_mhz
 
 
 def chart_edition(data):
@@ -65,44 +65,31 @@ def _hard(site):
 def legend_airports(airports):
     """One real field for each airport symbol class the map uses."""
     classes = (
-        ("Hard-surface runway with fuel", True, True),
-        ("Hard-surface runway, no fuel", True, False),
-        ("Soft field with fuel", False, True),
-        ("Soft field", False, False),
+        ("Civil aerodrome, hard runway", True),
+        ("Civil aerodrome, unpaved runway", False),
     )
     fields = [a for a in airports if a.get("kind") != "Isolated" and a.get("runways")]
     out = []
-    for description, hard, fuel in classes:
+    for description, hard in classes:
         site = next(
             (
                 a
                 for a in sorted(fields, key=lambda a: a["name"])
-                if _hard(a) == hard
-                and bool(a.get("fuel_stock")) == fuel
-                and not a.get("vor")
+                if _hard(a) == hard and not a.get("vor")
             ),
             None,
-        ) or next(
-            (
-                a
-                for a in fields
-                if _hard(a) == hard and bool(a.get("fuel_stock")) == fuel
-            ),
-            None,
-        )
+        ) or next((a for a in fields if _hard(a) == hard), None)
         if site:
             out.append((description, site))
     return out
 
 
 def legend_radio_site(airports):
-    """A typical VOR/NDB field: the most common fuel state among them."""
+    """A typical aerodrome with a co-located VOR/DME and NDB."""
     radio = [a for a in airports if a.get("vor") and a.get("ndb") and a.get("runways")]
     if not radio:
         return None
-    unfuelled = [a for a in radio if not a.get("fuel_stock")]
-    pool = unfuelled if len(unfuelled) * 2 >= len(radio) else radio
-    return sorted(pool, key=lambda a: a["name"])[0]
+    return sorted(radio, key=lambda a: a["name"])[0]
 
 
 def legend_rose(c, x, y, r=7.5):
@@ -119,26 +106,13 @@ def legend_rose(c, x, y, r=7.5):
     c.restoreState()
 
 
-def legend_fix(c, x, y):
-    from bleakrock_charts.cartography.sectional_airways import _arrow
-
-    _arrow(c, x - 3, y, -1, 0, 9)
-    _arrow(c, x + 3, y, 0.8, 0.6, 9)
-
-
 def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
     from bleakrock_charts.cartography.aviation_symbols import (
-        FLOOR_700_TINT,
-        FLOOR_1200_TINT,
-        SURFACE_DASH,
-        SURFACE_LINE,
-        SURFACE_WIDTH,
-        class_g_type,
         draw_vfr_airport,
         draw_vfr_field_and_radios,
+        lighting_code,
         obstruction_rows,
         obstruction_symbol,
-        vignette_strip,
     )
     from bleakrock_charts.cartography.sheets import locator, longest_runway
     from bleakrock_charts.cartography.topographic_labels import (
@@ -148,6 +122,16 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
         mine_symbol,
         spot_symbol,
         village_symbol,
+    )
+    from bleakrock_charts.cartography.uk_airspace import (
+        AIRWAY_INK,
+        AIRWAY_TINT,
+        CTA_LIMITS,
+        CTR_LIMITS,
+        RAISED_BAND,
+        SURFACE_BAND,
+        band_sample,
+        legend_label,
     )
 
     vfr = kind == "vfr"
@@ -196,7 +180,7 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
         c,
         L,
         y,
-        "Sectional Aeronautical Chart" if vfr else "Low Altitude Enroute Chart",
+        "Aeronautical Chart ICAO" if vfr else "ENR 6  Lower ATS Routes",
         17,
         theme,
         "Helvetica",
@@ -207,7 +191,7 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
     y -= 10
     caption("Scale and orientation")
     y -= 7
-    text(c, L, y, "1 : {:,}".format(scale), 18, INK, "Helvetica-Bold")
+    text(c, L, y, "1 : {:,}".format(scale).replace(",", " "), 18, INK, "Helvetica-Bold")
     text(c, R, y + 3, "AT FULL PRINT SIZE", 7, GRAY, align="right")
     y -= 26
     unit = NM * mp.scale
@@ -219,62 +203,63 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
         text(c, L + i * unit, y + 6, str(i), 7, INK, align="center" if i else "left")
     text(c, L + 10 * unit + 6, y, "NM", 7.5, INK, "Helvetica-Bold")
     y -= 16
-    para("Grid north • Edge ticks 1 NM • Elevations in feet MSL")
+    para("Grid north • Edge ticks 1 NM • Elevations and altitudes in feet AMSL")
+    para(
+        "Transition altitude 18000 ft. Levels at or above it are flight levels.",
+        8,
+        INK,
+    )
     if vfr:
         para(
-            "A 1:250,000 sheet: twice the scale of an FAA sectional (1:500,000), "
-            "as on a Terminal Area Chart.",
+            "1:250 000, the scale of the CAA large-scale VFR charts. Symbols follow "
+            "ICAO Annex 4 and the UK AIP GEN 2.3 legend.",
             8,
             GRAY,
         )
-    caption("Aeronautical symbols" if vfr else "Airports")
+    caption("Aerodromes")
     if vfr:
         for description, site in legend_airports(data["airports"]):
             sym(description, lambda x, y, site=site: draw_vfr_airport(c, x, y, site))
         radio = legend_radio_site(data["airports"])
         if radio:
             sym(
-                "Airport with co-located VOR and NDB",
+                "Aerodrome with co-located VOR/DME and NDB",
                 lambda x, y: draw_vfr_field_and_radios(c, x, y, radio, mp.scale),
             )
     else:
         sample = {"kind": "Major", "runways": [{"heading": 42, "surface": "Paved"}]}
         if any(a.get("published_approach") for a in data["airports"]):
             sym(
-                "Airfield with a published approach",
+                "Aerodrome with an instrument approach",
                 lambda x, y: airport_symbol(
                     c, x, y, {**sample, "published_approach": True}, kind
                 ),
             )
         sym(
-            "Airfield without a published approach",
+            "Aerodrome without an instrument approach",
             lambda x, y: airport_symbol(c, x, y, sample, kind),
         )
 
         def data_block(x, y):
-            text(c, x, y + 1.5, "Name", FIX_SIZE, BROWN, MEDIUM, "center")
-            text(c, x, y - 5.5, "280 L 43s", FIX_SIZE, BROWN, MEDIUM, "center")
+            text(c, x, y + 1.5, "NAME", FIX_SIZE, BROWN, MEDIUM, "center")
+            text(c, x, y - 5.5, "280 1310G", FIX_SIZE, BROWN, MEDIUM, "center")
 
-        sym("Name  •  elevation, lighting, runway", data_block)
-        para(
-            "Elevation in feet MSL. L: runway lights sunset to sunrise (the game also "
-            "lights them in fog); -: no lighting. Longest runway in hundreds of feet "
-            "(70 ft division point); s: soft surface."
-        )
+        sym("Name  •  elevation, runway", data_block)
+        para("Elevation in feet AMSL. Longest runway in metres; G: unpaved surface.")
         sym("Leader to the symbol it labels", lambda x, y: leader_sample(c, x, y))
-        caption("Radio facilities")
+        caption("Radio navigation aids")
     has_dme = any(s.get("dme_available") for s in data["airports"])
-    vor_type = "VOR-DME" if vfr else "VOR/DME"
+    vor_type = "VOR/DME"
     sym(
         (vor_type if has_dme else "VOR")
         + "   •   MHz"
-        + ("   •   Ch" if vfr and has_dme else ""),
+        + ("   •   DME channel" if vfr and has_dme else ""),
         lambda x, y: vor_symbol(
             c, x, y, BLUE if vfr else INK, 3.8 if vfr else 3.3, dme=has_dme, dot=vfr
         ),
     )
     sym(
-        "Nondirectional beacon   •   kHz",
+        "NDB   •   kHz",
         lambda x, y: ndb_symbol(
             c,
             x,
@@ -284,12 +269,7 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
         ),
     )
     if vfr and any(s.get("vor") for s in data["airports"]):
-        sym("Compass rose  •  game-grid north", lambda x, y: legend_rose(c, x, y))
-    if fiction and vfr:
-        sym("Victor airway  •  VOR to VOR", lambda x, y: legend_sample(c, x, y))
-        sym(
-            "Intersection  •  arrows to defining VORs", lambda x, y: legend_fix(c, x, y)
-        )
+        sym("Compass rose  •  grid north", lambda x, y: legend_rose(c, x, y))
     if vfr:
 
         def tower(x, y):
@@ -299,7 +279,7 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
             ):
                 text(c, x - 1, y + dy, s, size - 1.5, ink, font)
 
-        sym("Obstruction above 200 ft AGL  •  top MSL (AGL)", tower)
+        sym("Obstacle 300 ft AGL or more  •  AMSL (AGL)", tower)
         sym(
             "Marine light (lighthouse)",
             lambda x, y: landmark_symbol(c, x, y, "Lighthouse"),
@@ -314,42 +294,42 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
             draw_mef(c, x - w / 2, y - 7, LEGEND_MEF)
 
         y -= 6
-        sym(f"Maximum elevation figure  •  {LEGEND_MEF:,} ft", mef)
+        sym(f"Maximum Elevation Figure (MEF)  •  {LEGEND_MEF} ft", mef)
         para(
-            "One MEF per 10 NM grid square: highest terrain + 300 ft, or obstruction + 100 ft, "
-            "rounded up to 100 ft. No MEF where terrain is unmeasured.",
+            "MEF in thousands and hundreds of feet AMSL, one per 10 NM grid square: "
+            "highest terrain + 300 ft, or obstacle + 100 ft, rounded up to 100 ft. "
+            "None where terrain is unmeasured.",
             8,
         )
         y -= 3
         para(
-            "Airport labels show elevation, lights, runway length (hundreds of feet) and UNICOM. "
-            "L: runway lights sunset to sunrise (the game also lights them in fog)."
+            "Aerodrome labels: name (identifier), elevation in feet AMSL and the "
+            "Air/Ground (A/G) frequency. Runways, lighting and fuel are in the index."
         )
     else:
         para(
-            "Station boxes: frequency, identifier, DME channel, Morse code. Underlined "
-            "frequencies carry identification only. (Y): Y-mode DME channel. North "
-            "arrows point to game-grid north."
+            "Navaid boxes: name, frequency, identifier and DME channel (CH92X). "
+            "North arrows point to grid north."
         )
     if vfr:
-        caption("Elevation tints  /  feet MSL")
+        caption("Elevation tints  /  feet AMSL")
         w = (R - L) / len(TINTS)
         for i, (level, color) in enumerate(TINTS):
             fill(c, color)
             c.rect(L + i * w, y - 2, w, 11, stroke=0, fill=1)
-            text(c, L + i * w + 1, y - 13, f"{level:,}", 6.8, INK)
+            text(c, L + i * w + 1, y - 13, f"{level}", 6.8, INK)
         y -= 30
         para("Contour interval 500 ft where surveyed.")
         if data.get("checkpoints"):
             from bleakrock_charts.cartography.checkpoints import caption as vp_caption
-            from bleakrock_charts.cartography.checkpoints import flag
+            from bleakrock_charts.cartography.checkpoints import vrp_mark
 
             y -= 8
-            village_symbol(c, L + 10, y - 2)
-            flag(c, L + 10, y, 4, 14)
-            vp_caption(c, L + 50, y - 3, "VILLAGE", "VPXYZ")
-            text(c, L + 83, y + 1, "VFR checkpoint and waypoint", 8.2)
-            y -= 14
+            vrp_mark(c, L + 6, y + 1)
+            line(c, L + 8.4, y + 1, L + 13, y + 1, BLUE, 0.5)
+            vp_caption(c, L + 27, y - 5, "VILLAGE", "VPXYZ")
+            text(c, L + 48, y - 1, "Visual reference point (VRP)", 8.2)
+            y -= 16
         for name, draw in (
             ("Spot elevation", lambda x, y: spot_symbol(c, x, y)),
             ("Highest measured terrain", lambda x, y: spot_symbol(c, x, y, True)),
@@ -369,7 +349,7 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
                 c,
                 R,
                 y,
-                f"{height:,} FT MSL",
+                f"{height} FT AMSL",
                 8.5,
                 INK,
                 "Helvetica-BoldOblique",
@@ -381,39 +361,44 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
                 8.1,
             )
     if fiction and vfr:
-        caption("Class E airspace")
-        c.saveState()
-        c.setDash(*SURFACE_DASH)
-        line(c, L + 2, y + 2, L + 29, y + 2, SURFACE_LINE, SURFACE_WIDTH)
-        c.restoreState()
-        text(c, L + 33, y, "Class E from the surface", 8.6)
+        caption("Airspace")
+        band_sample(c, L + 2, y + 5, 27, SURFACE_BAND)
+        text(c, L + 33, y, "CTR or ATZ  •  lower limit SFC", 8.6)
+        y -= 17
+        band_sample(c, L + 2, y + 5, 27, RAISED_BAND)
+        text(c, L + 33, y, "CTA  •  lower limit above SFC", 8.6)
+        y -= 17
+        band_sample(c, L + 2, y + 5, 27, RAISED_BAND, AIRWAY_INK, AIRWAY_TINT)
+        text(c, L + 33, y, "Airway (Class E)", 8.6)
+        y -= 18
+        y -= 2
+        legend_label(c, L + 2, y + 2, "BEGGS CTR", "E", CTR_LIMITS)
+        text(c, L + 84, y, "Name, class, vertical limits", 8.2)
         y -= 21
-        for color, title in (
-            (FLOOR_700_TINT, "Class E from 700 ft AGL"),
-            (FLOOR_1200_TINT, "Class E from 1,200 ft AGL"),
-        ):
-            vignette_strip(c, L + 2, y - 5, 27, color)
-            text(c, L + 33, y, title, 8.6)
-            y -= 21
-        y += 4
-        class_g_type(c, L + 15.5, y + 2)
-        text(c, L + 33, y, "700 ft floor beside Class G", 8.6)
-        y -= 16
-        para("Feathering points toward the lower floor.")
+        legend_label(c, L + 2, y + 2, "BEGGS CTA", "E", CTA_LIMITS)
+        y -= 21
+        legend_sample(c, L + 36, y + 2)
+        text(c, L + 84, y, "ATS route designator", 8.2)
+        y -= 21
+        para(
+            "Class G outside controlled airspace, not lettered. Class C from FL195. "
+            "ATZ: 2 NM radius (2.5 NM if the runway exceeds 1850 m), SFC-2000 ft "
+            "above aerodrome level; not shown inside a CTR. AGL bases follow the "
+            "terrain, which rises above 22000 ft.",
+            8,
+        )
     if fiction and not vfr:
-        caption("Airways and fixes")
+        caption("ATS routes and significant points")
         sym(
-            "Victor airway  •  outbound VOR radial",
-            lambda x, y: airway_sample(c, x, y, True, "V12"),
+            "VOR route (W)  •  outbound radial",
+            lambda x, y: airway_sample(c, x, y, True, "W12"),
         )
         sym(
-            "Colored airway  •  bearing toward NDB",
+            "NDB route (A, B, G, R)  •  track to NDB",
             lambda x, y: airway_sample(c, x, y, False, "A7"),
         )
-        sym("Total NM between stations", lambda x, y: mileage_sample(c, x, y))
-        sym(
-            "Fix  •  non-compulsory reporting point", lambda x, y: fix_triangle(c, x, y)
-        )
+        sym("Total NM between navaids", lambda x, y: mileage_sample(c, x, y))
+        sym("Significant point  •  on request", lambda x, y: fix_triangle(c, x, y))
         sym(
             "First DME fix from station",
             lambda x, y: makeup_arrow(c, x + 5, y, 1, 0, {"dme": True}, False),
@@ -424,54 +409,56 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
                 c, x + 10, y + 4, 1, 0, {"dme": True, "nm": 39}, True
             ),
         )
-        sym("MEA or MOCA change", lambda x, y: tbar_sample(c, x, y))
-        sym("MCA or MTA at a fix or NAVAID", lambda x, y: flag_sample(c, x, y))
+        sym("Change of minimum level", lambda x, y: tbar_sample(c, x, y))
+        sym("MCA or MTA at a point or navaid", lambda x, y: flag_sample(c, x, y))
         para(
-            "MEA and *MOCA appear above the route ID in feet MSL. Boxed NM span "
-            "stations. Plain NM span fixes."
+            "MEA and *MOCA appear above the designator: altitude in feet AMSL below "
+            "18000 ft, otherwise a flight level. Boxed NM span navaids; plain NM "
+            "span significant points."
         )
         para(
-            "MCA: route, altitude, direction of flight (V11 8700N). MTA: inbound "
-            "route and direction to outbound route and direction, altitude "
-            "(V11 S to V15 NE 9600). Directions are grid. Restricted transfers "
+            "MCA: route, level, direction of flight (W11 8700N). MTA: inbound "
+            "route and direction to outbound route and direction, level "
+            "(W11 S to W15 NE 9600). Directions are grid. Restricted transfers "
             "are listed in the airway register."
         )
         caption("Airspace")
         sym(
-            "Open: controlled airspace (Class E)",
+            "CTA (solid) and CTR (dashed), Class E",
             lambda x, y: screen_sample(c, x, y, False),
         )
-        sym(
-            "Shaded brown: uncontrolled (Class G)",
-            lambda x, y: screen_sample(c, x, y, True),
-        )
         para(
-            "Class E begins at 700 ft AGL in terminal areas and 1,200 ft AGL "
-            "within 4 NM of an airway. Class G extends to 18,000 ft MSL where the "
-            "sheet is shaded. Class A from 18,000 ft MSL."
+            "ATS routes are Class E airways from 1200 ft AGL to FL195; CTAs from "
+            "700 ft AGL. Class G elsewhere below FL195, not shaded. Class C from "
+            "FL195. Transition altitude 18000 ft."
         )
         y -= 4
         sym(
-            "Off-route obstruction clearance altitude",
+            "Area minimum altitude (AMA)",
             lambda x, y: oroca_sample(c, x, y),
         )
         para(
-            "OROCA 12,500 ft: highest terrain + 300 ft or obstruction within 4 NM "
-            "of the 10 NM grid square, + 2,000 ft, rounded up to 100 ft. Not "
-            "assessed for radio reception. None where terrain is unmeasured.",
+            "AMA 12500 ft: highest terrain + 300 ft or obstacle within 4 NM "
+            "of the 10 NM grid square, + 2000 ft (mountainous area), rounded up to "
+            "100 ft. Not assessed for radio reception. None where terrain is "
+            "unmeasured.",
             8,
         )
     facilities = sorted(
         (a for a in data["airports"] if a["kind"] != "Isolated"),
         key=lambda a: a["name"],
     )
-    caption("Airfield index" if vfr else "Station index")
+    caption("Aerodrome index" if vfr else "Navaid index")
     headings = (
-        ["AIRFIELD", "ELEV FT", "RWY FT", "GRID"]
+        ["AERODROME", "ELEV FT", "RWY M", "LGT", "FUEL", "GRID"]
         if vfr
-        else ["STATION", "ID", "VHF MHz", "NDB", "GRID"]
+        else ["STATION", "ID", "VOR MHz", "NDB kHz", "GRID"]
     )
-    xs = [L, L + 144, L + 207, R] if vfr else [L, L + 102, L + 164, L + 207, R]
+    xs = (
+        [L, L + 118, L + 156, L + 182, L + 211, R]
+        if vfr
+        else [L, L + 102, L + 160, L + 207, R]
+    )
     for i, (x, s) in enumerate(zip(xs, headings)):
         text(c, x, y, s, 7, theme, "Helvetica-Bold", "left" if i == 0 else "right")
     y -= 5
@@ -483,14 +470,16 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
         cols = (
             [
                 a["name"],
-                f"{a['elevation_m'] * FT:,.0f}",
-                f"{rw['length_m'] * FT:,.0f}" if rw else "—",
+                f"{a['elevation_m'] * FT:.0f}",
+                f"{rw['length_m']:.0f}" if rw else "—",
+                lighting_code(a),
+                "AVGAS" if a.get("fuel_stock") else "—",
             ]
             if vfr
             else [
                 a["name"],
                 a["ident"],
-                mhz(a["vor"]) if a["vor"] else "—",
+                nav_mhz(a["vor"]) if a["vor"] else "—",
                 str(a["ndb"] or "—"),
             ]
         )
@@ -504,7 +493,7 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
                 x,
                 y,
                 s,
-                8.4,
+                8.4 if i < 3 or not vfr else 7.2,
                 INK,
                 "Helvetica-Bold" if i == 0 and a["kind"] == "Major" else "Helvetica",
                 "left" if i == 0 else "right",
@@ -536,7 +525,7 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
     if fiction:
         y -= 5
         para(
-            "Class E areas and Victor airways are fictional."
+            "Controlled airspace, ATZs and ATS routes are fictional."
             if vfr
             else "Airways and minimum altitudes are fictional.",
             8,
@@ -547,7 +536,7 @@ def margin(c, mp, data, kind, fiction, features, scale, high_spot=None):
         c,
         L,
         mp.bottom - 4,
-        "BLEAKROCK     /     " + ("SECTIONAL" if vfr else "LOW ENROUTE"),
+        "BLEAKROCK     /     " + ("ICAO 1:250 000" if vfr else "ENR 6 LOWER"),
         8,
         theme,
         "Helvetica-Bold",

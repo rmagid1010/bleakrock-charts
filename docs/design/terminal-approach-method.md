@@ -45,7 +45,7 @@ For a circling procedure, a calculated PFAF-to-CMDA angle screens the instrument
 
 ## Result for the installed game build
 
-The screen covers 33 named runway airports and 74 runway directions. Six procedures at four airports have Category A circling minima and a checked daylight circuit. All six procedures have access from V11. Where two guidance types qualify, the generator retains each and assigns distinct circling suffixes. The protected instrument course, visual landing direction and missed track are printed separately on each plate.
+The screen covers 33 named runway airports and 74 runway directions. Six procedures at four airports have Category A circling minima and a checked daylight circuit. All six procedures have access from W11. Where two guidance types qualify, the generator retains each and assigns distinct circling suffixes. The protected instrument course, visual landing direction and missed track are printed separately on each plate.
 
 | Airport | Final guidance and inbound grid course | MDA / HAA, ft | Visibility | Checked daylight landing |
 |---|---|---:|---:|---|
@@ -60,6 +60,6 @@ Edition v1.4.0 retains the Beggs stepdown and gives Beggs standard alternate min
 
 Morton NDB-B begins at MTN at or above 7,600 ft. Complete the left procedure turn within 5 NM and return inbound on 150° to MTN. The missed uses MTN VOR/DME R-150 to D14.0. Oakden NDB-B crosses OKN at or above 10,000 ft and makes a right procedure turn within 5 NM, completing the turn at or above 9,100 ft. OKN passage inbound identifies the MAP. The missed goes to Ede NDB for the hold.
 
-Beggs uses an approach stepdown at BS R-285 / D2.9 and has a 3,000 ft missed hold east of the airport. Morton uses a southeast initial approach fix and a missed hold northwest of its radio station. At Oakden, the initial and intermediate fixes share D12.7. They are different points identified by R-189 and R-155 respectively. The V11 entry follows the DME arc to the intermediate course. At Jones, cross the Morton VOR during final. The D2.7 FAF lies on R-005 and the D2.2 MAP lies on R-185.
+Beggs uses an approach stepdown at BS R-285 / D2.9 and has a 3,000 ft missed hold east of the airport. Morton uses a southeast initial approach fix and a missed hold northwest of its radio station. At Oakden, the initial and intermediate fixes share D12.7. They are different points identified by R-189 and R-155 respectively. The W11 entry follows the DME arc to the intermediate course. At Jones, cross the Morton VOR during final. The D2.7 FAF lies on R-005 and the D2.2 MAP lies on R-185.
 
 Sparks and Eastell both produced obstacle-screened instrument geometry, including designs that approached or held over the sea. Their remaining heights or visibility demands prevented a normal landing under the game-weather and circuit limits. Boyce produced a candidate with adequate geometric range to the runway, but terrain interrupted the modeled view during the visual maneuver. No approach is published for those fields.

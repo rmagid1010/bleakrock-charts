@@ -28,11 +28,11 @@ from bleakrock_charts.terminal.plates.type import (
     L,
     R,
     ceiling_vis,
+    com,
     feet,
     footer,
     header,
     ink,
-    mhz,
     radio_frequency,
     vis_text,
 )
@@ -57,7 +57,7 @@ def _ceiling_vis_text(match):
 
 
 def papi_text(papi):
-    """Visual glide slope in Jeppesen wording: PAPI-L (angle 3.0°).
+    """Visual glide slope in UK AIP wording: PAPI-L (angle 3.0°).
 
     A one-sided PAPI takes the L or R suffix; the angle always has one decimal.
     """
@@ -69,8 +69,8 @@ def papi_text(papi):
 def _units(text):
     """Keep units next to each value on printed IFR instructions."""
     text = CEILING_VIS.sub(_ceiling_vis_text, str(text))
-    text = re.sub(r"([\d,]+) ft\b(?!/)", r"\1′", text)
-    return text.replace(" ft/NM", "′/NM").replace("°G", "°")
+    text = re.sub(r"(\d),(\d{3}) ft\b", r"\1\2 ft", text)
+    return text.replace("°G", "°")
 
 
 def _wrap(text, font, size, width):
@@ -187,13 +187,13 @@ def _end_lighting(r, end):
 
 
 def _runway_table(g):
-    """Jeppesen Additional Runway Information band (legend p. 73).
+    """UK AIP runway band: designators, lighting, declared distance, surface, width.
 
     One row per runway: the runway designators, the lighting and visual glide
-    slope of each end inline (one line per end when they differ), then the
-    surface and the physical width. The length is on the plan view, and no
-    runway in the game has a displaced threshold or a restricted take-off
-    length, so the usable-length columns would only repeat it.
+    slope of each end inline (one line per end when they differ), the declared
+    distance in metres, the surface and the width in metres. No runway in the
+    game has a displaced threshold, stopway or clearway, so TORA, TODA, ASDA
+    and LDA are all the runway length and print once.
     """
     rows = []
     for r in sorted(g["runways"], key=lambda r: r["pair"]):
@@ -203,11 +203,19 @@ def _runway_table(g):
             idents, lighting = "/".join(e["ident"] for e in ends), lights[0]
         else:
             idents, lighting = "\n".join(e["ident"] for e in ends), "\n".join(lights)
-        rows.append((idents, lighting, r["surface"], feet(r["width_m"] / 0.3048)))
+        rows.append(
+            (
+                idents,
+                lighting,
+                f"{round(r['length_m'])}",
+                r["surface"],
+                f"{round(r['width_m'])}",
+            )
+        )
     return Table(
-        "ADDITIONAL RUNWAY INFORMATION",
-        (40, 222, 50, 48),
-        ("RWY", "Lighting  •  visual glide slope", "Surface", "WIDTH"),
+        "RUNWAY CHARACTERISTICS AND DECLARED DISTANCES",
+        (36, 170, 62, 46, 46),
+        ("RWY", "Lighting  •  visual glide slope", "TORA/LDA m", "Surface", "WIDTH m"),
         rows,
     )
 
@@ -235,13 +243,13 @@ def _odp_rows(rw, p):
         )
         if o["kind"] == "ceiling":
             vis = _vis(o["visibility_sm"])
-            rows.append((f"{rw}  ODP{climb}", str(round(o["ceiling_ft"])), vis, vis))
+            rows.append((f"{rw}  DEP{climb}", str(round(o["ceiling_ft"])), vis, vis))
         elif o["kind"] == "der":
-            crossing = f"\nCross DER {o['der_crossing_ft']}′\nabove DER elev"
-            rows.append((f"{rw}  ODP{crossing}{climb}", "—", "1", "½"))
+            crossing = f"\nCross DER {o['der_crossing_ft']} ft\nabove DER elev"
+            rows.append((f"{rw}  DEP{crossing}{climb}", "—", _vis(1), _vis(0.5)))
         else:
-            label = f"{rw}  ODP" + (climb or "\nStandard")
-            rows.append((label, "—", "1", "½"))
+            label = f"{rw}  DEP" + (climb or "\nStandard")
+            rows.append((label, "—", _vis(1), _vis(0.5)))
     return rows
 
 
@@ -268,9 +276,9 @@ def _minima(g, apps, deps):
     if missing:
         takeoffs.append((missing, "NA", "NA", "NA"))
     takeoff = Table(
-        "TAKE-OFF MINIMUMS",
+        "TAKE-OFF MINIMA",
         (70, 50, 46, 46),
-        ("RWY / type", "Ceiling\nft AGL", "1–2 eng\nvis SM", ">2 eng\nvis SM"),
+        ("RWY / type", "Ceiling\nft AGL", "1–2 eng\nVIS", ">2 eng\nVIS"),
         takeoffs,
     )
     alternates = []
@@ -289,9 +297,9 @@ def _minima(g, apps, deps):
             )
         )
     alternate = Table(
-        "FOR FILING AS ALTERNATE",
+        "ALTERNATE PLANNING MINIMA",
         (74, 74),
-        ("CAT A\nprocedure", "Ceiling-Vis\nft-SM"),
+        ("CAT A\nprocedure", "Ceiling / VIS"),
         alternates,
     )
     return takeoff, alternate
@@ -353,7 +361,8 @@ def _routing_notes(a, g, apps, deps):
             body = re.sub(r"^VCOA ", "", body)
             visual.append(f"{body} {_tuning(p['join'])}")
         elif p["format"] == "graphic":
-            chart = f" ({p['index']})" if p.get("index") else ""
+            ref = p.get("chart_ref") or p.get("index")
+            chart = f" ({ref})" if ref else ""
             procedures.append(f"RWY {rw}: USE {p['title']}{chart}.")
         else:
             body = " ".join(p["instructions"])
@@ -441,8 +450,9 @@ def _radio_band(c, a, top):
     c.setLineWidth(0.52)
     c.rect(L, top - 23, WIDTH, 23)
     if a.get("unicom_mhz"):
-        ink(c, L + WIDTH / 2, top - 8, "UNICOM", 6.7, REGULAR, "center")
-        ink(c, L + WIDTH / 2, top - 19, mhz(a["unicom_mhz"]), 9.4, BOLD, "center")
+        label = f"{a['name'].upper()} RADIO  A/G"
+        ink(c, L + WIDTH / 2, top - 8, label, 6.7, REGULAR, "center")
+        ink(c, L + WIDTH / 2, top - 19, com(a["unicom_mhz"]), 9.4, BOLD, "center")
     else:
         ink(
             c,

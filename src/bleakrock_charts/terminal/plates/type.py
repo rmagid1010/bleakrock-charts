@@ -1,18 +1,21 @@
 """Shared lettering and marginal furniture for the kneeboard-size plates.
 
 Every plate keeps its lettering and linework at least MARGIN (0.25 in) inside
-the trim. The heading follows the Jeppesen airport and approach chart legends
-(Introduction to Jeppesen Navigation Charts, PDF pp. 71 and 76): identifiers
-at the top left, the geographic location at the top right, and the chart
-index number in an oval at the centre, with the revision to its left and the
-effective date to its right. The footer repeats the full edition line with
-the game build.
+the trim. The heading follows the UK AIP AD 2 charts: the AIP page reference
+(AD 2.BS-8-1) at the top left, the publisher and effective date at the top
+centre, the ICAO chart title below the reference, and the aerodrome and
+procedure at the right. The footer repeats the full edition line with the
+game build.
+
+Lettering follows the UK AIP: altitudes in feet without commas or primes,
+heights in brackets, visibilities in metres and VHF communication
+frequencies to three decimals.
 
 Plate bodies sit between BOTTOM (the footer rule) and TOP (the heading rule),
 and between L and R.
 """
 
-from fractions import Fraction
+import re
 
 from reportlab.lib.colors import HexColor
 from reportlab.pdfbase import pdfmetrics
@@ -20,7 +23,11 @@ from reportlab.pdfbase import pdfmetrics
 from bleakrock_charts.branding import copyright_link, draw_mark, update_link
 from bleakrock_charts.edition import ChartEdition
 from bleakrock_charts.fonts import register_faces
-from bleakrock_charts.frequencies import mhz  # noqa: F401  (re-exported for plates)
+from bleakrock_charts.uk import com_mhz, nav_mhz, visibility_m
+from bleakrock_charts.uk import khz as _khz
+
+# Plates print VHF navigation frequencies to two decimals (114.50).
+mhz = nav_mhz
 
 W, H = 396, 612
 MARGIN = 18  # 0.25 in from the trim to any lettering or linework
@@ -33,7 +40,6 @@ REGULAR, BOLD, ITALIC, BOLD_ITALIC = (
 register_faces(REGULAR, BOLD, ITALIC, BOLD_ITALIC)
 
 PREVIEW = ChartEdition(None, None, "unknown")
-FRACTIONS = {(1, 4): "¼", (1, 2): "½", (3, 4): "¾"}
 
 
 def ink(c, x, y, s, size=8, font=REGULAR, align="left", color="#151515"):
@@ -48,48 +54,67 @@ def ink(c, x, y, s, size=8, font=REGULAR, align="left", color="#151515"):
 
 
 def radio_frequency(value, family):
-    """The tuning number for a navaid: whole kHz for an NDB, MHz otherwise."""
-    return f"{float(value):g}" if family == "NDB" else mhz(value)
+    """The tuning figure for a navaid: whole kHz for an NDB, MHz otherwise."""
+    return _khz(value) if family == "NDB" else mhz(value)
+
+
+def com(value):
+    """A VHF communication frequency, UK AIP style: 122.800."""
+    return com_mhz(value)
 
 
 def feet(n):
-    """Feet with the Jeppesen prime and no thousands comma: 4994′."""
-    return f"{round(n)}′"
+    """An altitude in feet, UK AIP style: 4994 (no comma, no prime)."""
+    return f"{round(n)}"
 
 
 def vis_text(sm):
-    """Statute-mile visibility in Jeppesen notation: 1¾, ½, 2½, 3.
-
-    Quarters use the fraction glyphs. Other sixteenths, which US minima do not
-    use, fall back to a spaced slash fraction.
-    """
-    n = Fraction(float(sm)).limit_denominator(16)
-    whole, rest = divmod(n.numerator, n.denominator)
-    if not rest:
-        return str(whole)
-    part = Fraction(rest, n.denominator)
-    glyph = FRACTIONS.get((part.numerator, part.denominator))
-    if glyph:
-        return (str(whole) if whole else "") + glyph
-    return (f"{whole} " if whole else "") + f"{part.numerator}/{part.denominator}"
+    """A design visibility in statute miles as the UK metric figure: 1600 m."""
+    return visibility_m(sm)
 
 
 def ceiling_vis(ceiling_ft, vis_sm):
-    """Jeppesen ceiling–visibility pair without units: 800-2½.
-
-    Without a ceiling only the visibility is printed, as in a "1" take-off
-    minimum.
-    """
+    """Cloud ceiling and visibility: "800 ft / 3200 m", or the visibility alone."""
     if ceiling_ft is None:
         return vis_text(vis_sm)
-    return f"{round(ceiling_ft)}-{vis_text(vis_sm)}"
+    return f"{round(ceiling_ft)} ft / {vis_text(vis_sm)}"
+
+
+def chart_reference(ident, index):
+    """The UK AIP page reference for a chart index: AD 2.BS-8-1.
+
+    The book numbers charts internally in series (10-9 aerodrome chart, 10-3
+    departure, 13-1 VOR and 16-1 NDB approach). The printed reference follows
+    the UK AIP AD 2 chart order: 2 aerodrome chart, 6 SID, 8 instrument
+    approach. A continuation letter becomes the next page number.
+    """
+    if index.startswith("AD 2."):
+        return index
+    match = re.fullmatch(r"(\d*)(\d)-(\d+|[39])([A-Z]?)", index)
+    if not match:
+        return f"AD 2.{ident}-{index}"
+    _, family, number, letter = match.groups()
+    page = ord(letter) - 63 if letter else 1
+    if number == "9" and family == "0":
+        return f"AD 2.{ident}-2-{page}"
+    if number == "3" and family == "0":
+        return f"AD 2.{ident}-6-{page}"
+    offset = 0 if family == "3" else 5
+    return f"AD 2.{ident}-8-{int(number) + offset}"
+
+
+CHART_TITLES = {
+    "airport": "AERODROME CHART - ICAO",
+    "approach": "INSTRUMENT APPROACH CHART - ICAO",
+    "departure": "STANDARD DEPARTURE CHART - INSTRUMENT (SID) - ICAO",
+}
 
 
 def grid_position(x_m, z_m):
     """The game-grid equivalent of a latitude and longitude: N2.41 W11.07.
 
     Kilometres north (or south) and east (or west) of the simulator origin,
-    to the nearest 10 m, northing first as Jeppesen prints latitude first.
+    to the nearest 10 m, northing first as the AIP prints latitude first.
     """
     ns = ("N" if z_m >= 0 else "S") + f"{abs(z_m) / 1000:.2f}"
     ew = ("E" if x_m >= 0 else "W") + f"{abs(x_m) / 1000:.2f}"
@@ -107,11 +132,11 @@ def edition_of(c, edition=None, a=None):
 
 
 def effective_text(edition):
-    """Jeppesen prints the effective date in mixed case: Eff 15 Dec 26."""
+    """The UK AIP effective date: WEF 15 DEC 26."""
     if not edition.effective:
-        return "Not for release"
+        return "NOT FOR RELEASE"
     day, month, year = edition.date_text().split()
-    return f"Eff {int(day)} {month.title()} {year}"
+    return f"WEF {int(day):02d} {month.upper()} {year}"
 
 
 def revision_text(edition):
@@ -124,48 +149,46 @@ def fit(text, font, size, width):
 
 
 def header(c, a, index, title, edition=None, layout="approach"):
-    """Jeppesen chart heading.
+    """UK AIP AD 2 chart heading.
 
-    layout="airport" (10-9 series, legend p. 71): ident, Apt Elev and grid
-    position at the left; location with the airport name below at the right.
-    layout="approach" (legend p. 76): ident with the airport name below at
-    the left; location with the procedure title below at the right.
+    Left: the AIP page reference over the ICAO chart title and the aerodrome
+    elevation. Centre: the publisher, revision and effective date. Right: the
+    aerodrome over the procedure (or, for an aerodrome chart, its position).
     """
     edition = edition_of(c, edition, a)
     c.saveState()
     c.setStrokeGray(0.08)
     c.setLineWidth(0.75)
     ident = a["ident"]
-    ink(c, L, 584.5, ident, 11, BOLD)
-    location = a["name"].upper() + ", BLEAKROCK"
+    reference = chart_reference(ident, index)
+    ink(c, L, 584.5, reference, fit(reference, BOLD, 9.5, 112), BOLD)
+    kind = layout if layout in CHART_TITLES else "approach"
+    if title and "DEPARTURE" in title.upper() and layout != "airport":
+        kind = "departure"
+    chart_title = CHART_TITLES[kind]
+    ink(c, L, 576.8, chart_title, fit(chart_title, BOLD, 5.6, 150), BOLD)
+    elev = feet(a["elevation_m"] / 0.3048)
+    ink(c, L, 570.5, f"AD ELEV {elev} FT", 5.6, REGULAR)
+    location = a["name"].upper() + f" ({ident})"
     ink(c, R, 584.5, location, fit(location, BOLD, 10, 150), BOLD, "right")
     if layout == "airport":
-        elev = feet(a["elevation_m"] / 0.3048)
-        ink(c, L, 576, "Apt Elev", 6, ITALIC)
-        x = L + pdfmetrics.stringWidth("Apt Elev ", ITALIC, 6)
-        ink(c, x, 576, elev, 8, BOLD)
-        ink(c, L, 570.5, grid_position(a["x"], a["z"]), 5.6, REGULAR)
-        under = a["name"].upper()
-        size = fit(under, BOLD, 8.2, 150)
+        under = grid_position(a["x"], a["z"])
+        size = 7
+        font = REGULAR
     else:
-        name = a["name"].upper()
-        ink(c, L, 573, name, fit(name, BOLD, 8.2, 112), BOLD)
         under = title or ""
         size = fit(under, BOLD, 10.5, 150)
+        font = BOLD
     if under:
-        ink(c, R, 572, under, size, BOLD, "right")
-    # Oval and dates, centred like the Jeppesen logo group.
+        ink(c, R, 572, under, size, font, "right")
     cx = W / 2
-    ink(c, cx, 586.5, "BLEAKROCK", 6, BOLD, "center")
-    c.setLineWidth(0.8)
-    c.roundRect(cx - 17, 571.5, 34, 12, 6)
-    ink(c, cx, 574.3, index, fit(index, BOLD, 8.8, 28), BOLD, "center")
-    ink(c, cx - 20, 574.5, revision_text(edition), 5.6, BOLD, "right")
+    ink(c, cx, 586.5, "BLEAKROCK AIP", 6, BOLD, "center")
+    ink(c, cx, 579.5, revision_text(edition), 5.6, BOLD, "center")
     eff = effective_text(edition)
     width = pdfmetrics.stringWidth(eff, BOLD, 5.6)
     c.setFillGray(0.08)
-    c.rect(cx + 20, 573, width + 4, 7.4, stroke=0, fill=1)
-    ink(c, cx + 22, 574.6, eff, 5.6, BOLD, color="#ffffff")
+    c.rect(cx - width / 2 - 2, 571.3, width + 4, 7.2, stroke=0, fill=1)
+    ink(c, cx, 573, eff, 5.6, BOLD, "center", color="#ffffff")
     c.setLineWidth(1.1)
     c.line(L, TOP, R, TOP)
     c.restoreState()
@@ -185,13 +208,13 @@ def footer(c, page, edition=None):
     c.line(L, BOTTOM, R, BOTTOM)
     upper, lower = 27.5, 19.5
     draw_mark(c, L, MARGIN, 13)
-    ink(c, L + 18, upper, "DEADSTICK  •  SIMULATION ONLY", 5.6, BOLD)
+    ink(c, L + 18, upper, "BLEAKROCK AIP  •  SIMULATION ONLY", 5.6, BOLD)
     copyright_link(c, L + 18, lower, REGULAR, 6, edition)
     middle = L + 128
     ink(c, middle, upper, edition.line(), 5.8)
     ink(c, middle, lower, "Updates", 5.8, BOLD)
     update_link(c, middle + 26, lower, REGULAR, 6)
-    ink(c, R - 18, upper, "COURSES °GRID", 5.6, REGULAR, "right")
-    ink(c, R - 18, lower, "ALT FT MSL", 5.6, REGULAR, "right")
+    ink(c, R - 18, upper, "BEARINGS °GRID", 5.6, REGULAR, "right")
+    ink(c, R - 18, lower, "ALT FT AMSL (HGT)", 5.6, REGULAR, "right")
     ink(c, R, 22.5, page, 8, BOLD, "right")
     c.restoreState()
