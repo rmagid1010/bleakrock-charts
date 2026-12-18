@@ -18,12 +18,11 @@ from shapely.ops import linemerge, unary_union
 
 from bleakrock_charts.cartography.drawing import (
     BLUE,
+    CAA_BOLD,
+    CAA_FONT,
     Label,
     fill,
     line,
-    morse,
-    morse_rows,
-    morse_width,
     stroke,
     text,
 )
@@ -419,146 +418,95 @@ def lighting_code(site):
     return LIGHTS_LIMITED if site.get("lighting_limitations") else LIGHTS_DUSK_TO_DAWN
 
 
+def chart_mhz(value):
+    """CAA chart style: 114.5, 113.75, 108.9 (no trailing zero)."""
+    text_ = f"{float(value):.2f}"
+    return text_[:-1] if text_.endswith("0") else text_
+
+
+NAV_SIZE = 7.0
+NAV_LEADING = 7.3
+
+
+def nav_box_lines(site):
+    """Stacked navaid box lines, as on the CAA charts: LON / 113.6 / DME."""
+    ident = site["ident"]
+    if site.get("vor"):
+        lines = [(ident, CAA_BOLD), (chart_mhz(site["vor"]), CAA_BOLD)]
+        lines.append(("DME" if site.get("dme_available") else "VOR", CAA_FONT))
+        if site.get("ndb"):
+            lines.append((f"NDB {int(site['ndb'])}", CAA_FONT))
+        return lines
+    return [("NDB", CAA_FONT), (ident, CAA_BOLD), (str(int(site["ndb"])), CAA_BOLD)]
+
+
 class _NavLabel(Label):
     facility = True
 
     def __init__(self, x, y, site):
         self.site = site
         self.name = site["name"].upper()
-        self.code = morse_rows(site["ident"])
         self.ink = BLUE
-        self.type_title = (
-            sectional_vor_type(site.get("charted_vor_kind", site.get("vor_kind")))
-            if site.get("vor")
-            else ""
-        )
-        self.fragments = []
-        if site.get("ndb"):
-            self.fragments.append(
-                (str(int(site["ndb"])), BLUE, "Helvetica-Bold", False)
-            )
-        if site.get("vor"):
-            self.fragments.append(
-                (_formatted_frequency(site["vor"]), BLUE, "Helvetica-Bold", False)
-            )
-        self.fragments.append((site["ident"], self.ink, "Helvetica", False))
-        if site.get("vor") and site.get("dme_available"):
-            # UK AIP order: frequency, identifier, then the DME channel.
-            self.fragments.append((channel_text(site["vor"]), BLUE, "Helvetica", False))
-        self.row_width = sum(
-            stringWidth(s, f, FREQ_SIZE) * (0.84 if under else 1) + 2.6
-            for s, _, f, under in self.fragments
-        ) + morse_width(self.code, 0.8)
+        self.lines = nav_box_lines(site)
+        self.fragments = [(s, BLUE, f, False) for s, f in self.lines]
         super().__init__(
             x,
             y,
-            [(self.name, 6.5, self.ink, "Helvetica")],
+            [(self.lines[0][0], NAV_SIZE, self.ink, CAA_BOLD)],
             border=self.ink,
             priority=96,
-            pad=2.2,
+            pad=1.6,
             gap=13,
         )
 
     def dimensions(self):
-        width = max(self.row_width, stringWidth(self.name, "Helvetica", 6.5))
-        if self.type_title:
-            width = max(width, stringWidth(self.type_title, "Helvetica", 6.5) + 8)
-        return width + 5.5, NAV_BOX_HEIGHT if self.type_title else 21.6
+        width = max(stringWidth(s, f, NAV_SIZE) for s, f in self.lines)
+        return width + 4.4, NAV_LEADING * len(self.lines) + 2.6
 
     def paint(self, c, x, y, w, h):
-        # Reserve actual coordinate space for the broken top border. No white mask.
-        top = y + h - 2.2
-        center = x + w / 2
-        stroke(c, self.ink, 1.08)
-        path = c.beginPath()
-        if self.type_title:
-            half = stringWidth(self.type_title, "Helvetica", 6.5) / 2 + 1
-            path.moveTo(center + half, top)
-        else:
-            path.moveTo(x, top)
-        path.lineTo(x + w, top)
-        path.lineTo(x + w, y)
-        path.lineTo(x, y)
-        path.lineTo(x, top)
-        if self.type_title:
-            path.lineTo(center - half, top)
-            text(
-                c,
-                center,
-                top - NAV_TITLE_DROP,
-                self.type_title,
-                6.5,
-                self.ink,
-                "Helvetica",
-                "center",
-                0.45,
-                weight_stroke=0.11,
-            )
-        else:
-            path.close()
-        # A fine pale edge separates plate rules from crossing detail. The
-        # full interior remains transparent, including the broken top border.
         c.saveState()
-        stroke(c, "#fffdf2", 1.55)
-        c.setStrokeAlpha(0.68)
-        c.drawPath(path, stroke=1, fill=0)
+        fill(c, "#ffffff")
+        c.setFillAlpha(0.88)
+        stroke(c, self.ink, 0.8)
+        c.rect(x, y, w, h, stroke=1, fill=1)
         c.restoreState()
-        c.drawPath(path, stroke=1, fill=0)
-        text(
-            c,
-            center,
-            top - (NAV_NAME_DROP if self.type_title else 8.1),
-            self.name,
-            6.5,
-            self.ink,
-            "Helvetica",
-            "center",
-            0.45,
-            weight_stroke=0.11,
-        )
-        xx = center - self.row_width / 2
-        for s, ink, font, underline in self.fragments:
-            scale = 0.84 if underline else 1.0
-            wid = stringWidth(s, font, FREQ_SIZE) * scale
-            c.saveState()
-            c.translate(xx, y + 2.0)
-            c.scale(scale, 1)
+        top = y + h - 1.3 - NAV_SIZE * 0.78
+        for i, (s, font) in enumerate(self.lines):
             text(
                 c,
-                0,
-                0,
+                x + w / 2,
+                top - i * NAV_LEADING,
                 s,
-                FREQ_SIZE,
-                ink,
+                NAV_SIZE,
+                self.ink,
                 font,
-                halo=0.45,
-                weight_stroke=0 if underline else 0.11,
+                "center",
             )
-            c.restoreState()
-            if underline:
-                line(c, xx, y + 1.25, xx + wid, y + 1.25, ink, 0.72)
-            xx += wid + 2.6
-        morse(c, xx, y + 4.33, self.code, self.ink)
 
 
 def aerodrome_rows(site):
-    """CAA aerodrome lettering: elevation in feet AMSL and the A/G frequency."""
-    elev = round(site["elevation_m"] * FT_PER_M)
-    rows = [(str(elev), 5.8, "Helvetica-Oblique")]
+    """Second line of a CAA aerodrome label: identifier and A/G frequency."""
+    rows = []
+    if site.get("ident"):
+        rows.append((site["ident"], APT_SIZE - 0.6, CAA_BOLD))
     if site.get("unicom_mhz"):
-        rows.append((f"{AG} {com_mhz(site['unicom_mhz'])}", 5.8, "Helvetica"))
+        rows.append((f"{AG} {com_mhz(site['unicom_mhz'])}", APT_SIZE - 0.6, CAA_FONT))
     return rows
 
 
+APT_SIZE = 7.4
+
+
 class _AirportLabel(Label):
+    """``MORTON 1376`` over ``MTN A/G 122.800``, as on the CAA charts."""
+
     facility = True
 
     def __init__(self, x, y, site, checkpoint=None, projection=None):
         self.checkpoint = checkpoint
         self.projection = projection
         self.title = site["name"].upper()
-        if site.get("ident"):
-            self.title += f" ({site['ident']})"
+        self.elevation = str(round(site["elevation_m"] * FT_PER_M))
         self.parts = aerodrome_rows(site)
         self.row_width = sum(stringWidth(s, f, n) for s, n, f in self.parts) + 2.5 * (
             len(self.parts) - 1
@@ -566,49 +514,58 @@ class _AirportLabel(Label):
         super().__init__(
             x,
             y,
-            [(self.title, 6.5, BLUE, "Helvetica-Bold")],
+            [(self.title, APT_SIZE, BLUE, CAA_BOLD)],
             priority=98 if site.get("vor") else 85,
             pad=0.8,
-            gap=8,
+            gap=7,
+        )
+
+    def title_width(self):
+        return (
+            stringWidth(self.title, CAA_BOLD, APT_SIZE)
+            + 2.2
+            + stringWidth(self.elevation, CAA_FONT, APT_SIZE)
         )
 
     def dimensions(self):
         return max(
-            stringWidth(self.title, "Helvetica-Bold", 6.5)
-            + (3 if self.checkpoint else 0),
-            self.row_width,
-        ) + 1.6, 17.6
+            self.title_width() + (3 if self.checkpoint else 0), self.row_width
+        ) + 1.6, 16.4
 
     def paint(self, c, x, y, w, h):
+        tw = self.title_width()
+        left = x + (w - tw) / 2
+        base = y + h - APT_SIZE + 0.2
+        text(c, left, base, self.title, APT_SIZE, BLUE, CAA_BOLD, halo=1.1)
         text(
             c,
-            x + w / 2,
-            y + h - 7.6,
-            self.title,
-            6.5,
+            left + tw,
+            base,
+            self.elevation,
+            APT_SIZE,
             BLUE,
-            "Helvetica-Bold",
-            "center",
-            0.65,
+            CAA_FONT,
+            "right",
+            halo=1.1,
         )
         if self.checkpoint:
             from bleakrock_charts.cartography.checkpoints import VRP_INK, hit
 
             # An aerodrome VRP: the CAA's blue box round the name.
-            tw = stringWidth(self.title, "Helvetica-Bold", 6.5) + 2.6
+            bw = stringWidth(self.title, CAA_BOLD, APT_SIZE) + 2.6
             c.saveState()
             stroke(c, VRP_INK, 0.6)
-            c.rect(x + (w - tw) / 2, y + h - 9.4, tw, 8.9, stroke=1, fill=0)
+            c.rect(left - 1.3, base - 1.8, bw, APT_SIZE + 1.6, stroke=1, fill=0)
             c.restoreState()
             hit(
                 self.checkpoint,
                 self.projection,
-                *c.absolutePosition(x, y + h - 9.4),
+                *c.absolutePosition(x, base - 1.8),
                 *c.absolutePosition(x + w, y + h),
             )
         xx = x + (w - self.row_width) / 2
         for s, n, f in self.parts:
-            text(c, xx, y + 0.85, s, n, BLUE, f, halo=0.65, weight_stroke=0.08)
+            text(c, xx, y + 0.9, s, n, BLUE, f, halo=1.1)
             xx += stringWidth(s, f, n) + 2.5
 
 

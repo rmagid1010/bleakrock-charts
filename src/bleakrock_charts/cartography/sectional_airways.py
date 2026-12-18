@@ -9,20 +9,17 @@ which belong to the en-route chart. The centreline itself is not drawn.
 import math
 from itertools import groupby
 
-from reportlab.pdfbase.pdfmetrics import stringWidth
-
 from bleakrock_charts.cartography.drawing import intersects
 from bleakrock_charts.cartography.ifr_symbols import readable_angle
 from bleakrock_charts.cartography.uk_airspace import (
     AIRWAY_INK,
     AIRWAY_LIMITS,
-    LABEL_SIZE,
     AirspaceLabel,
 )
 
 
 def route_box(c, x, y, name, angle=0):
-    """The designator over ``E 1200 AGL-FL195``, rotated along the route."""
+    """The designator and class over ``1200' AGL+``, rotated along the route."""
     label = AirspaceLabel(0, 0, name, "E", AIRWAY_LIMITS, AIRWAY_INK)
     w, h = label.dimensions()
     c.saveState()
@@ -62,9 +59,8 @@ def draw_route_designators(c, mp, legs, labels):
                 continue
             ux, uy = (bx - ax) / length, (by - ay) / length
             angle = readable_angle(ux, uy)
-            w = stringWidth(name, "Helvetica-Bold", LABEL_SIZE)
-            w = max(w, stringWidth("E " + AIRWAY_LIMITS, "Helvetica", LABEL_SIZE)) + 8
-            h = 2 * LABEL_SIZE + 4.8
+            w, h = AirspaceLabel(0, 0, name, "E", AIRWAY_LIMITS).dimensions()
+            w += 6
             best = None
             for f in (0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74):
                 x, y = ax + f * length * ux, ay + f * length * uy

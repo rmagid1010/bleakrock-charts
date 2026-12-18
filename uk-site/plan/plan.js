@@ -149,7 +149,7 @@ function setupSearch() {
   const input = $("search"), list = $("suggest");
   let items = [], on = 0;
   const draw = () => {
-    list.innerHTML = items.map((f, i) => `<li role="option" class="${i === on ? "on" : ""}" data-i="${i}"><span class="kind ${f.k}">${f.k}</span><b>${esc(f.id.split(":")[0])}</b> ${esc(f.name)}</li>`).join("");
+    list.innerHTML = items.map((f, i) => `<li role="option" class="${i === on ? "on" : ""}" data-i="${i}"><span class="kind ${f.k}">${f.k}</span>${f.k === "VRP" ? `<b>${esc(f.name.toUpperCase())}</b>` : `<b>${esc(f.id.split(":")[0])}</b> ${esc(f.name)}`}</li>`).join("");
     list.hidden = !items.length;
   };
   input.addEventListener("input", () => { items = search(input.value); on = 0; draw(); });
@@ -228,7 +228,7 @@ function popup(f) {
     return `<div class="feature-pop"><h4>${esc(r.name.toUpperCase())} (${esc(r.ident)})</h4>${body}</div>`;
   }
   if (f.k === "VRP") {
-    body = `<p>VRP <code>${esc(r.ident)}</code></p><p>${r.airports.map(a => `${esc(a.ident)} ${pad3(a.bearing)}°G ${a.nm.toFixed(1)} NM`).join("<br>")}</p>`;
+    body = `<p>Visual reference point (VRP)</p><p>${r.airports.map(a => `${esc(a.ident)} ${pad3(a.bearing)}°G ${a.nm.toFixed(1)} NM`).join("<br>")}</p>`;
   } else if (f.k === "NAV") {
     body = `<p>${esc(r.type)} ${esc(r.freq)} ${r.type === "NDB" ? "kHz" : "MHz"} ${esc(r.channel)}</p>`;
   } else {
@@ -263,6 +263,7 @@ function addWaypoint(f, index = route.length) {
 function label(wp, i) {
   if (wp.k === "USR") return {code: `WP${i + 1}`, sub: gridRef(wp)};
   if (wp.k === "APT") return {code: wp.id, sub: wp.name.toUpperCase()};
+  if (wp.k === "VRP") return {code: wp.name.toUpperCase(), sub: "VRP"};
   return {code: wp.id.split(":")[0], sub: wp.name};
 }
 function legAlt(i) {

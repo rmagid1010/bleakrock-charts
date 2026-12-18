@@ -331,10 +331,12 @@ def test_channel_pairing_rejects_frequencies_off_the_vor_band(bad):
         dme_channel(bad)
 
 
-def test_vor_dme_box_reads_name_frequency_ident_channel():
+def test_navaid_box_stacks_ident_frequency_and_dme_as_on_caa_charts():
     assert av.sectional_vor_type("VOR/DME") == "VOR/DME"
     assert av.channel_text(114.5) == "CH92X"
     assert av.channel_text(112.75) == "CH74Y"
+    assert av.chart_mhz(114.5) == "114.5"
+    assert av.chart_mhz(113.75) == "113.75"
     site = {
         "name": "Morton",
         "ident": "MTN",
@@ -344,12 +346,10 @@ def test_vor_dme_box_reads_name_frequency_ident_channel():
         "dme_available": True,
     }
     label = av._NavLabel(0, 0, site)
-    assert label.type_title == "VOR/DME"
-    # UK AIP order: frequency, identifier, then DME channel; nothing underlined.
-    assert [f[0] for f in label.fragments] == ["421", "114.50", "MTN", "CH92X"]
-    assert not any(f[3] for f in label.fragments)
-    # The name's capitals clear the title's baseline.
-    assert av.NAV_NAME_DROP - 6.5 * 0.72 - av.NAV_TITLE_DROP >= 2.5
+    # LON / 113.6 / DME, with a co-located NDB below.
+    assert [s for s, _ in label.lines] == ["MTN", "114.5", "DME", "NDB 421"]
+    ndb = av._NavLabel(0, 0, {"name": "Boyce", "ident": "BC", "ndb": 506})
+    assert [s for s, _ in ndb.lines] == ["NDB", "BC", "506"]
 
 
 # --- Legend -----------------------------------------------------------------
@@ -459,7 +459,7 @@ def test_margin_without_an_edition_prints_a_preview_of_the_build():
 
 
 def test_contour_values_stay_legible_on_dark_tints():
-    assert contour_value_ink("#e8efd6") == CONTOUR_INK
+    assert contour_value_ink("#fbf9f0") == CONTOUR_INK
     for mask in ("#b38a64", "#8a6a2c", "#6b5120"):
         assert contrast(contour_value_ink(mask), mask) >= 4.5
 

@@ -21,7 +21,7 @@ def check(inks, backgrounds, minimum=4.5):
 
 def test_sectional_inks_against_terrain_water_and_shore():
     backgrounds = list(night.RELIEF.values())
-    for day in ("d8e8f6", "78abca"):
+    for day in ("bfe1f5", "3f8fc8"):
         backgrounds.append(
             bytes(map(round, night.sectional(*bytes.fromhex(day)))).hex()
         )
@@ -34,7 +34,8 @@ def test_sectional_inks_against_terrain_water_and_shore():
                 "a3195b",
                 "337ca4",
                 "3986a7",
-                "55524a",
+                "7a5634",
+                "4d5398",
             )
         ],
         backgrounds,

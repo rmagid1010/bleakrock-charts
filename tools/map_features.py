@@ -369,6 +369,40 @@ def add_radio_hits(page, frame, groups, layer):
         value, ident = primary["frequency"], primary["ident"]
         number = str(int(value)) if primary["type"] == "NDB" else mhz(value)
         channel = channel_text(value) if primary["type"] == "VOR/DME" else ""
+        if layer == "vfr":
+            # The CAA navaid box stacks the identifier over the frequency
+            # (LON / 113.6 / DME), with any co-located NDB as "NDB 421" below.
+            from bleakrock_charts.cartography.aviation_symbols import chart_mhz
+
+            vfr_number = number if primary["type"] == "NDB" else chart_mhz(value)
+            title, tuning = only(
+                [
+                    (name, freq)
+                    for name in boxes(ident)
+                    for freq in boxes(vfr_number)
+                    if 4 < freq.y0 - name.y0 < 10
+                    and abs(center_x(name) - center_x(freq)) < 1.5
+                ],
+                ident,
+            )
+            main = title | tuning
+            if lf:
+                other = only(
+                    [
+                        rect
+                        for rect in boxes("NDB " + str(int(lf["frequency"])))
+                        if abs(center_x(rect) - center_x(title)) < 1.5
+                        and 10 < rect.y0 - tuning.y0 < 18
+                    ],
+                    ident,
+                )
+                if main.y1 > other.y0:
+                    main.y1 = other.y0 = (main.y1 + other.y0) / 2
+                if not (main & other).is_empty:
+                    raise ValueError(f"Overlapping radio labels at {ident} on {layer}")
+                store_hit(lf, other)
+            store_hit(primary, main)
+            continue
         token = number
         if layer == "ifr":
             token = " ".join(filter(None, [number, ident, channel]))

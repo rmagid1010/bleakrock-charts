@@ -18,25 +18,27 @@ CONTOUR_FT = 500
 # contours are all solid .006" lines. The FAA has no heavier index contour.
 CONTOUR_WIDTH_PT = 0.006 * 72
 CONTOUR_OPACITY = 0.6
-CONTOUR_COLOUR = "#8a7354"  # CAA brown contours
-# Lower edge of each band in feet. CAA ICAO 1:250 000 / 1:500 000 style layer
-# tints: a pale green-white lowland, creams and buffs through the hills and
-# soft browns on the summits, under light grey hill shading, so that the
-# blue aeronautical overprint reads first.
+CONTOUR_COLOUR = "#a07c52"  # CAA brown contours
+# Lower edge of each band in feet. CAA ICAO 1:250 000 style layer tints: the
+# lowland is left almost white, then pale stone and tan through the hills to
+# warm browns on the summits, under brown hill shading, so that the blue and
+# maroon aeronautical overprint reads first.
 TINTS = (
-    (0, "#e8efd6"),
-    (1000, "#f2f0d2"),
-    (2000, "#f1e6bf"),
-    (3000, "#ead7a6"),
-    (5000, "#e0c48f"),
-    (7000, "#d3ad7a"),
-    (9000, "#c3976a"),
+    (0, "#fbf9f0"),
+    (1000, "#f2ead5"),
+    (2000, "#e9dcbd"),
+    (3000, "#e0cda5"),
+    (5000, "#d6bc8d"),
+    (7000, "#cbaa7b"),
+    (9000, "#bf9a6f"),
     (12000, "#b38a64"),
 )
-# Strength of the Lambert hill shading (RGB levels at full light contrast).
-RELIEF_SHADE = 30
-WATER = "#d8e8f6"
-SHORE = "#78abca"
+# Strength of the Lambert hill shading (RGB levels at full light contrast),
+# and its per-channel weight: shadows fall warm brown, not grey.
+RELIEF_SHADE = 40
+RELIEF_WARMTH = (0.85, 1.0, 1.3)
+WATER = "#bfe1f5"  # CAA pale blue sea and lakes
+SHORE = "#3f8fc8"
 IFR_WATER = "#d5eaf7"  # NATS ENR 6: pale blue sea, white land
 IFR_LAND = "#ffffff"
 # Alaska L-1 uses stepped, green water lining along its coasts.
@@ -95,7 +97,7 @@ def _vfr_plate(heights, metres_x, metres_y, line_scale, pixels_per_point=None):
     east = 1.55 * grad_x / metres_x
     south = 1.55 * grad_south / metres_y
     light = (0.7071 + 0.5 * (east + south)) / np.sqrt(1 + east * east + south * south)
-    rgb += (RELIEF_SHADE * (light - 0.7071))[..., None]
+    rgb += (RELIEF_SHADE * (light - 0.7071))[..., None] * np.array(RELIEF_WARMTH)
 
     # Estimate distance to an elevation isoline in image pixels. This keeps
     # stroke width independent of terrain slope and antialiases thin contours.

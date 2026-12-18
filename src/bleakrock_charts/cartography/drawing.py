@@ -7,12 +7,19 @@ from dataclasses import dataclass
 from reportlab.lib.colors import HexColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
+from bleakrock_charts.fonts import register_faces
+
 INK = "#252421"
 # CAA ICAO 1:250 000 / 1:500 000 legend: civil aeronautical information is
 # printed in one blue (aerodromes, navaids, VRPs, obstacles, MEFs, controlled
 # airspace); government aerodromes, ATZs and airspace restrictions in maroon.
 BLUE = "#2b3a8f"
 MAGENTA = "#a3195b"  # CAA maroon
+# CAA chart lettering is a condensed bold sans; PT Sans Narrow (SIL OFL)
+# stands in for it on the VFR chart.
+CAA_FONT = "PTSansNarrow-Regular"
+CAA_BOLD = "PTSansNarrow-Bold"
+register_faces(CAA_FONT, CAA_BOLD)
 # En-route ink, NATS ENR 6 style: every route, navaid and aerodrome is navy;
 # aerodromes without an instrument approach are a lighter blue-grey.
 NAVY = "#1d2d6e"

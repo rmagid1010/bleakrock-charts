@@ -7,7 +7,7 @@ from PIL import ImageColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from bleakrock_charts.cartography.drawing import (
-    BLUE,
+    CAA_FONT,
     INK,
     Label,
     fill,
@@ -27,7 +27,7 @@ from bleakrock_charts.cartography.terrain import (
 
 RELIEF_INK = INK
 WATER_INK = "#337ca4"
-CONTOUR_INK = "#55524a"
+CONTOUR_INK = "#7a5634"  # CAA brown contour values
 CONTOUR_INK_DARK = "#24221d"
 CONTOUR_INK_LIGHT = "#fffaf0"
 # WCAG 2 contrast for small text; below it the numeral changes ink.
@@ -285,7 +285,7 @@ def add_vfr_topography(c, mp, data, elevation, features, labels, maxima=None):
             Label(
                 xx,
                 yy,
-                [(str(ft), 6, INK, "Helvetica-Oblique")],
+                [(str(ft), 6.8, INK, CAA_FONT)],
                 priority=17,
                 gap=1.5,
                 pad=0.35,
@@ -427,7 +427,7 @@ def draw_contour_values(c, mp, elevation, terrain, labels):
     for _, x, z, level, angle in candidates:
         cx, cy = mp.point(x, z)
         s = str(level)
-        w = stringWidth(s, "Helvetica-Oblique", 4.5)
+        w = stringWidth(s, CAA_FONT, 5.2)
         box = _bounds(cx, cy, w + 3, 6, angle)
         if not _within(box, mp.frame) or any(intersects(box, b) for b in labels.used):
             continue
@@ -456,20 +456,20 @@ def draw_contour_values(c, mp, elevation, terrain, labels):
         fill(c, tint)
         c.roundRect(-w / 2 - 0.6, -2.1, w + 1.2, 4.2, 0.6, stroke=0, fill=1)
         ink = contour_value_ink(tint)
-        text(c, 0, -1.5, s, 4.5, ink, "Helvetica-Oblique", "center")
+        text(c, 0, -1.7, s, 5.2, ink, CAA_FONT, "center")
         c.restoreState()
         labels.used.append(box)
         marks.append((cx, cy, level))
     return len(marks)
 
 
-# MEF type: IAC 2 Appendix 9 (A-38), blue Helvetica Condensed Bold, 24 pt
-# thousands and 18 pt hundreds, tops aligned. Condensed by horizontal scaling.
-MEF_INK = BLUE
-MEF_THOUSANDS = 24
-MEF_HUNDREDS = 18
-MEF_CONDENSE = 0.8
-MEF_FONT = "Helvetica-Bold"
+# MEF type, CAA style: large muted violet-blue figures, the hundreds a raised
+# superscript about half the size, tops aligned.
+MEF_INK = "#4d5398"
+MEF_THOUSANDS = 26
+MEF_HUNDREDS = 14
+MEF_CONDENSE = 1.0
+MEF_FONT = "PTSansNarrow-Bold"
 
 
 def mef_parts(feet):
@@ -494,10 +494,10 @@ def draw_mef(c, x, y, feet):
     c.saveState()
     c.translate(x, y)
     c.scale(MEF_CONDENSE, 1)
-    text(c, 0, 0, big, MEF_THOUSANDS, MEF_INK, MEF_FONT, halo=1.2)
+    text(c, 0, 0, big, MEF_THOUSANDS, MEF_INK, MEF_FONT, halo=0.8)
     dx = stringWidth(big, MEF_FONT, MEF_THOUSANDS) + 0.6
     top = MEF_THOUSANDS * cap - MEF_HUNDREDS * cap
-    text(c, dx, top, small, MEF_HUNDREDS, MEF_INK, MEF_FONT, halo=1.2)
+    text(c, dx, top, small, MEF_HUNDREDS, MEF_INK, MEF_FONT, halo=0.8)
     c.restoreState()
 
 

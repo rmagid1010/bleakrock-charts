@@ -11,7 +11,7 @@ from bleakrock_charts.cartography.sectional_airways import draw_route_designator
 from bleakrock_charts.cartography.uk_airspace import AIRWAY_LIMITS
 
 
-def test_each_route_run_gets_one_boxed_designator_with_class_and_limits():
+def test_each_route_run_gets_one_designator_with_class_and_limits():
     a = {"name": "Alpha", "x": 50, "z": 200}
     b = {"name": "Bravo", "x": 650, "z": 500}
     bend = {"name": "BENDS", "x": 350, "z": 200, "intersection": True}
@@ -50,6 +50,7 @@ def test_each_route_run_gets_one_boxed_designator_with_class_and_limits():
     assert [name for name, *_ in placed] == ["A7", "W11", "W16", "W16"]
     with pymupdf.open(stream=buf.getvalue(), filetype="pdf") as doc:
         text = doc[0].get_text()
-    assert text.count(AIRWAY_LIMITS) == 4
+    # Each label is printed twice: its white halo, then the ink.
+    assert text.count(AIRWAY_LIMITS) == 8
     # The VFR chart shows no IFR significant points, radials or mileages.
     assert "BENDS" not in text and "LEVEL" not in text and "°" not in text

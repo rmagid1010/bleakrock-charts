@@ -19,12 +19,16 @@ VFR = {
     "a3195b": "ff9bdb",  # CAA maroon: ATZ
     "337ca4": "91d8fa",
     "3986a7": "77caee",
-    "55524a": "ffdfab",  # contours
+    "55524a": "ffdfab",  # legacy contour values
     "4e6064": "819798",
     "8cbfd4": "183e55",
     "8c90cc": "3c4a96",  # Class E band
-    "e7a9c8": "5a2846",  # surface CAS / ATZ fill
-    "8a7354": "ffdfab",  # terrain contours
+    "d79cc4": "5a2846",  # surface CAS / ATZ fill
+    "a07c52": "ffdfab",  # terrain contours
+    "7a5634": "ffdfab",  # contour values
+    "4d5398": "9cc0ff",  # MEF
+    "bfe1f5": "0b2238",  # water
+    "3f8fc8": "5aa0d8",  # shoreline
     "fffef5": "0a1019",
     "fffdf2": "0a1019",
     "ffffff": "0a1019",
@@ -59,13 +63,13 @@ PLATE = {
 }
 # Sea level, then 1, 2, 3, 5, 7, 9 and 12 thousand feet.
 RELIEF = {
-    "e8efd6": "102d27",
-    "f2f0d2": "1b3c32",
-    "f1e6bf": "343830",
-    "ead7a6": "403c2c",
-    "e0c48f": "50412a",
-    "d3ad7a": "584032",
-    "c3976a": "603b2b",
+    "fbf9f0": "102d27",
+    "f2ead5": "1b3c32",
+    "e9dcbd": "343830",
+    "e0cda5": "403c2c",
+    "d6bc8d": "50412a",
+    "cbaa7b": "584032",
+    "bf9a6f": "603b2b",
     "b38a64": "673332",
 }
 COAST = {

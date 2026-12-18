@@ -2,9 +2,10 @@
 
 The CAA depicts a VRP on its 1:250 000 and 1:500 000 VFR charts "by a blue
 box surrounding the name which is linked to the location identified by a
-cross within a circle" (CAA, VRP policy). The five-letter designator of the
-UK AIP (ENR 4.4 style, VPxxx) is lettered below the name inside the box. A
-VRP at an aerodrome uses the aerodrome symbol itself: its name is boxed.
+cross within a circle" (CAA, VRP policy). As on the charts, a small ``VRP``
+heads the box above the name in capitals. The five-letter designator (VPxxx)
+is kept for the planner and the AIP but is not printed. A VRP at an aerodrome
+uses the aerodrome symbol itself: its name is boxed.
 """
 
 import math
@@ -13,6 +14,8 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from bleakrock_charts.cartography.drawing import (
     BLUE,
+    CAA_BOLD,
+    CAA_FONT,
     Label,
     fill,
     line,
@@ -21,11 +24,13 @@ from bleakrock_charts.cartography.drawing import (
 )
 
 VRP_INK = BLUE
-SIZE = 6.5
-FACE = "Helvetica-Bold"
-SQUEEZE = 0.78
-CODE_FACE = "Helvetica"
-CODE_SIZE = 5.6
+SIZE = 7.0
+FACE = CAA_BOLD
+SQUEEZE = 1.0
+CODE_FACE = CAA_FONT
+CODE_SIZE = 5.2
+HEADER = "VRP"
+LEADING = 7.2
 MARK_RADIUS = 2.4
 BOX_PAD = 1.3
 BOX_RULE = 0.6
@@ -42,25 +47,35 @@ def vrp_mark(c, x, y, r=MARK_RADIUS, ink=VRP_INK):
     c.restoreState()
 
 
-def caption(c, x, y, name, ident):
-    """The boxed name, with the designator below it, centred on x."""
+def caption_size(name):
     words = name.split("\n")
     width = max(stringWidth(w, FACE, SIZE) * SQUEEZE for w in words)
-    width = max(width, stringWidth(ident, CODE_FACE, CODE_SIZE)) + 2 * BOX_PAD
-    height = 7 * len(words) + CODE_SIZE + 2 * BOX_PAD
+    width = max(width, stringWidth(HEADER, CODE_FACE, CODE_SIZE)) + 2 * BOX_PAD
+    return width, LEADING * len(words) + CODE_SIZE + 2 * BOX_PAD + 0.6
+
+
+def caption(c, x, y, name, ident=None):
+    """A small VRP over the boxed name, centred on x (ident is not printed)."""
+    words = name.split("\n")
+    width, height = caption_size(name)
     c.saveState()
     fill(c, "#ffffff")
-    c.setFillAlpha(0.82)
+    c.setFillAlpha(0.88)
     stroke(c, VRP_INK, BOX_RULE)
     c.rect(x - width / 2, y, width, height, stroke=1, fill=1)
     c.restoreState()
+    text(
+        c,
+        x,
+        y + height - BOX_PAD - CODE_SIZE * 0.74,
+        HEADER,
+        CODE_SIZE,
+        VRP_INK,
+        CODE_FACE,
+        "center",
+    )
     for i, word in enumerate(reversed(words)):
-        c.saveState()
-        c.translate(x, y + BOX_PAD + CODE_SIZE + 0.9 + 7 * i)
-        c.scale(SQUEEZE, 1)
-        text(c, 0, 0, word, SIZE, VRP_INK, FACE, "center")
-        c.restoreState()
-    text(c, x, y + BOX_PAD + 0.4, ident, CODE_SIZE, VRP_INK, CODE_FACE, "center")
+        text(c, x, y + BOX_PAD + 1.3 + LEADING * i, word, SIZE, VRP_INK, FACE, "center")
     return width, height
 
 
@@ -99,10 +114,8 @@ class CheckpointLabel(Label):
         )
 
     def dimensions(self):
-        words = self.name.split("\n")
-        width = max(stringWidth(w, FACE, SIZE) * SQUEEZE for w in words)
-        width = max(width, stringWidth(self.point["ident"], CODE_FACE, CODE_SIZE))
-        return width + 2 * BOX_PAD + 1, 7 * len(words) + CODE_SIZE + 2 * BOX_PAD + 1
+        width, height = caption_size(self.name)
+        return width + 1, height + 1
 
     def paint(self, c, x, y, w, h):
         bw, bh = caption(c, x + w / 2, y + 0.5, self.name, self.point["ident"])

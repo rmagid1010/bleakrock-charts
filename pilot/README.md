@@ -6,7 +6,7 @@ For *Deadstick – Bush Pilot Simulator Demo*, Steam build **27120041**. Use the
 
 | Open | What to look for |
 |---|---|
-| [VFR chart](Bleakrock-VFR-Sectional.pdf) | Terrain, water, landmarks, visual reporting points (VRPs), aerodromes, ATZs, radio aids and controlled airspace. The left margin indexes aerodromes and named geographic features by grid square. |
+| [VFR chart](Bleakrock-VFR-Sectional.pdf) | Terrain, water, landmarks, visual reference points (VRPs), aerodromes, ATZs, radio aids and controlled airspace. The left margin indexes aerodromes and named geographic features by grid square. |
 | [ENR 6 lower ATS routes chart](Bleakrock-IFR-Enroute.pdf) | ATS routes, navaid frequencies, radials and bearings, distances, minimum levels and crossing restrictions. Navy aerodrome symbols identify the four aerodromes with published approaches. Lighter blue identifies the others. |
 | [Terminal chart book](Bleakrock-Terminal-Charts.pdf) | Open the PDF bookmarks or select an aerodrome on page 1. Each aerodrome section starts with its aerodrome chart (AD 2-2) and runway information, followed by any SID (AD 2-6) and the instrument approach charts (AD 2-8). |
 
@@ -18,7 +18,7 @@ For *Deadstick – Bush Pilot Simulator Demo*, Steam build **27120041**. Use the
 
 **VFR chart.** Small open black circles mark all 15 settlements and the village of Penance. Three Corners lies 3 NM north of Morton on the way to Boyce. An aerodrome label gives the name and identifier, the elevation and the Air/Ground (A/G) frequency. Runway length in metres, lighting (`LIT`) and AVGAS are in the margin index. Blue maximum elevation figures include terrain and surveyed obstructions in each measured grid square. In surveyed areas the contours are 500 ft apart vertically, with heavier lines every 2500 ft.
 
-The VFR chart follows the CAA 1:250 000 legend. Civil aerodromes, navaids and controlled airspace are blue. Class E airspace has a pecked blue boundary, with a lavender band inside the outer limit of controlled airspace; a line without a band is a level change inside it. Airspace from the surface has a pale pink fill. Each CTR and CTA has a box with its name, class and vertical limits, for example `E SFC+`; the plus means up to FL195. An aerodrome traffic zone (ATZ) is a ring of maroon beads, 2 NM in radius (2.5 NM for runways over 1850 m), from the surface to 2000 ft above the aerodrome, with its A/G frequency. Class G, outside controlled airspace, is not lettered.
+The VFR chart follows the CAA 1:250 000 legend. Civil aerodromes, navaids and controlled airspace are blue. Class E airspace has a pecked blue boundary, with a lavender band inside the outer limit of controlled airspace; a line without a band is a level change inside it. Airspace from the surface has a pale pink fill. Each CTR and CTA is lettered inside its boundary with its name, its class in a filled square, its vertical limits and the aerodrome frequency, for example `MORTON CTA` `E`, `700' AGL+`; the plus means up to FL195. An aerodrome traffic zone (ATZ) is a ring of maroon beads, 2 NM in radius (2.5 NM for runways over 1850 m), from the surface to 2000 ft above the aerodrome; the aerodrome label gives its A/G frequency. A navaid box reads identifier, frequency and type, for example `MTN`, `114.5`, `DME`. Class G, outside controlled airspace, is not lettered.
 
 The paler blue bands carry the airways, which are Class E from 1200 ft AGL to FL195. Read the boxed designator, such as `W11`. Use the ENR 6 chart for radials, distances, minimum levels and crossing restrictions.
 
@@ -26,9 +26,9 @@ The paler blue bands carry the airways, which are Class E from 1200 ft AGL to FL
 
 VOR route terrain checks use 2 NM primary and 3 NM total half-widths, widened with the tracking distance. Turns use full-size protection. Read the minimum en-route altitude (MEA) above each route designator; above 18000 ft it is a flight level. An asterisk identifies a lower minimum obstruction clearance altitude (MOCA) when applicable. Boxed mileages span successive stations, and plain mileages break the route at fixes. An X flag calls for a crossing or turning altitude check. When changing airways, look up the incoming and outgoing legs in the directional table. `N/E` means that transfer is unavailable. For example, W17 from Beggs toward Sparks has an 11300 ft MEA to KELVO, a 16100 ft minimum turning altitude at KELVO, and a 16000 ft MEA onward to Sparks. In the reverse direction the KELVO turn requires 13600 ft. [Airway register and directional restrictions](References/Bleakrock-airway-register.md)
 
-## VFR reporting points
+## Visual reference points (VRPs)
 
-A **blue cross in a circle** marks a visual reporting point (VRP), as on CAA charts. A line links it to a blue box with the name you would say over the radio. The five-letter code below the name is what you enter in the planner. At an aerodrome VRP, the box surrounds the aerodrome name. Crowe keeps its aerodrome code, `APT:CW`.
+A **blue cross in a circle** marks a visual reference point (VRP), as on CAA charts. A line links it to a blue box headed `VRP`, with the name you would say over the radio. In the planner, search for the VRP by name. At an aerodrome VRP, the box surrounds the aerodrome name. Crowe keeps its aerodrome code, `APT:CW`.
 
 For example, flying north from Morton toward Boyce, look for the village of [Three Corners](https://rmagid1010.github.io/bleakrock-charts/aip/enr-4-4.html) 3 NM ahead. From there, Boyce is another 5.1 NM on a grid course of 020°. The same flag serves traffic at both fields.
 
@@ -94,6 +94,6 @@ Each chart carries its UK AIP reference: AD 2-2 is the aerodrome chart, AD 2-6 a
 
 ## Chart-reading references
 
-- **VFR chart symbols.** The CAA VFR chart legend and the CAA guidance on visual reporting points. [UK 1:500 000 chart legend](https://www.dhpc.org.uk/assets/files/competitions/UK_HALF_LEGEND_A4_Dec_08.pdf) · [CAA VFR reporting points](https://caa.co.uk/publication/download/17400)
+- **VFR chart symbols.** The CAA VFR chart legend and the CAA guidance on visual reporting points. [UK 1:500 000 chart legend](https://www.dhpc.org.uk/assets/files/competitions/UK_HALF_LEGEND_A4_Dec_08.pdf) · [CAA visual reference points](https://caa.co.uk/publication/download/17400)
 - **ENR 6 and AD 2 charts.** The UK AIP en-route charts and aerodrome charts are published by NATS. [UK AIP](https://nats-uk.ead-it.com/)
 - **Flying the procedures.** Chapters 1, 2 and 4 cover departures, enroute operations and approaches, respectively. [FAA Instrument Procedures Handbook](https://www.faa.gov/regulations_policies/handbooks_manuals/aviation/instrument_procedures_handbook)

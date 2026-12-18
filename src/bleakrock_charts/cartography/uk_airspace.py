@@ -31,6 +31,7 @@ from shapely.ops import unary_union
 
 from bleakrock_charts.cartography.drawing import (
     BLUE,
+    CAA_BOLD,
     MAGENTA,
     Label,
     fill,
@@ -45,18 +46,21 @@ CAS_TINT = "#8c90cc"  # Class E band: pale lavender once screened
 AIRWAY_INK = CAS_INK
 AIRWAY_TINT = CAS_TINT
 ATZ_INK = MAGENTA  # CAA maroon
-SURFACE_TINT = "#e7a9c8"  # CAS or ATZ from the surface: pale pink
+SURFACE_TINT = "#d79cc4"  # CAS or ATZ from the surface: pale pink
 SURFACE_ALPHA = 0.22
-CAS_LINE = 0.9
-CLASS_E_DASH = (5.0, 2.4)
-EXTREMITY_BAND = 4.0  # points of tint inside the outer limit of CAS
+CAS_LINE = 1.4
+CLASS_E_DASH = (6.5, 2.6)
+EXTREMITY_BAND = 5.5  # points of tint inside the outer limit of CAS
 RAISED_BAND = EXTREMITY_BAND  # legend sample
 SURFACE_BAND = EXTREMITY_BAND
-BAND_ALPHA = 0.42
+BAND_ALPHA = 0.55
 ATZ_LINE = 0.7
 ATZ_BEAD = 0.75  # bead radius
 ATZ_PITCH = 2.9  # bead spacing along the circle
-LABEL_SIZE = 6.2
+LABEL_SIZE = 8.0
+ROW_SIZE = 7.4
+ROW_LEADING = 8.0
+HALO = 1.6
 UPPER = f"FL{UPPER_CLASS_C_FL}"
 
 
@@ -66,9 +70,9 @@ def limits_text(lower, upper=UPPER):
 
 
 CTR_LIMITS = limits_text("SFC")
-CTA_LIMITS = limits_text("700 AGL")
-AIRWAY_LIMITS = limits_text("1200 AGL")
-ATZ_LIMITS = limits_text("SFC", "2000 AAL")
+CTA_LIMITS = limits_text("700' AGL")
+AIRWAY_LIMITS = limits_text("1200' AGL")
+ATZ_LIMITS = limits_text("SFC", "2000' AAL")
 
 
 def _path(c, mp, shape):
@@ -206,77 +210,80 @@ def line_sample(c, x, y, width):
 
 
 class AirspaceLabel(Label):
-    """``NAME TYPE`` over ``CLASS LIMITS`` in a blue box, class letter boxed."""
+    """CAA lettering inside an area, unboxed on a white halo.
 
-    def __init__(self, x, y, name, cls, limits, ink=CAS_INK, priority=60):
+    ``BEGGS CTR`` and the class letter reversed out of a filled square, over
+    the vertical limits (``SFC+``) and, where given, the frequency.
+    """
+
+    def __init__(self, x, y, name, cls, limits, ink=CAS_INK, priority=60, freq=None):
         self.title, self.cls, self.limits, self.ink = name, cls, limits, ink
+        self.freq = freq
+        self.text_rows = [limits] + ([freq] if freq else [])
         super().__init__(
             x,
             y,
-            [(name, LABEL_SIZE, ink, "Helvetica-Bold")],
+            [(name, LABEL_SIZE, ink, CAA_BOLD)],
             priority=priority,
-            pad=1.2,
+            pad=1.0,
             gap=2,
             nearby_offsets=(0, 6, 14, 24),
             leader=False,
             centered=True,
         )
 
+    def _square(self):
+        return stringWidth(self.cls, CAA_BOLD, LABEL_SIZE) + 3.0
+
     def dimensions(self):
-        top = stringWidth(self.title, "Helvetica-Bold", LABEL_SIZE)
-        bottom = (
-            stringWidth(self.cls, "Helvetica-Bold", LABEL_SIZE)
-            + 5
-            + stringWidth(self.limits, "Helvetica", LABEL_SIZE)
-        )
-        return max(top, bottom) + 3, 2 * LABEL_SIZE + 4.8
+        top = stringWidth(self.title, CAA_BOLD, LABEL_SIZE) + 2.4 + self._square()
+        rows = max(stringWidth(r, CAA_BOLD, ROW_SIZE) for r in self.text_rows)
+        return max(top, rows) + 2, LABEL_SIZE + 2.2 + ROW_LEADING * len(self.text_rows)
 
     def paint(self, c, x, y, w, h):
+        sq = self._square()
+        tw = stringWidth(self.title, CAA_BOLD, LABEL_SIZE)
+        left = x + (w - tw - 2.4 - sq) / 2
+        base = y + h - LABEL_SIZE * 0.82
+        text(c, left, base, self.title, LABEL_SIZE, self.ink, CAA_BOLD, halo=HALO)
+        sx = left + tw + 2.4
         c.saveState()
-        fill(c, "#ffffff")
-        c.setFillAlpha(0.78)
-        stroke(c, self.ink, 0.6)
-        c.rect(x, y, w, h, stroke=1, fill=1)
+        stroke(c, "#ffffff", 0.9)
+        fill(c, self.ink)
+        c.rect(sx, base - 1.4, sq, LABEL_SIZE + 0.6, stroke=1, fill=1)
         c.restoreState()
-        text(
-            c,
-            x + w / 2,
-            y + h - LABEL_SIZE - 1.2,
-            self.title,
-            LABEL_SIZE,
-            self.ink,
-            "Helvetica-Bold",
-            "center",
-        )
-        cls_w = stringWidth(self.cls, "Helvetica-Bold", LABEL_SIZE) + 2.4
-        row_w = cls_w + 2.6 + stringWidth(self.limits, "Helvetica", LABEL_SIZE)
-        left = x + (w - row_w) / 2
-        stroke(c, self.ink, 0.5)
-        c.rect(left, y + 1.3, cls_w, LABEL_SIZE + 1.3, stroke=1, fill=0)
-        text(
-            c,
-            left + cls_w / 2,
-            y + 2.3,
-            self.cls,
-            LABEL_SIZE,
-            self.ink,
-            "Helvetica-Bold",
-            "center",
-        )
-        text(c, left + cls_w + 2.6, y + 2.3, self.limits, LABEL_SIZE, self.ink)
+        text(c, sx + sq / 2, base, self.cls, LABEL_SIZE, "#ffffff", CAA_BOLD, "center")
+        for i, row in enumerate(self.text_rows):
+            text(
+                c,
+                x + w / 2,
+                base - (i + 1) * ROW_LEADING - 0.6,
+                row,
+                ROW_SIZE,
+                self.ink,
+                CAA_BOLD,
+                "center",
+                halo=HALO,
+            )
 
 
-def _label_point(shape, inner=None):
-    """A point inside the ring between ``shape`` and ``inner``, north side."""
+NORTH = (0.86, 0.8, 0.9, 0.74)
+SOUTH = (0.14, 0.2, 0.1, 0.26)
+
+
+def _label_point(shape, inner=None, side=NORTH + SOUTH):
+    """A point inside the ring between ``shape`` and ``inner`` on one side."""
     region = shape if inner is None else shape.difference(inner)
     if region.is_empty:
         return None
     x0, z0, x1, z1 = shape.bounds
     cx = (x0 + x1) / 2
-    for f in (0.86, 0.8, 0.9, 0.74, 0.14, 0.2):
+    for f in side:
         p = Point(cx, z0 + f * (z1 - z0))
         if region.contains(p):
             return p.x, p.y
+    if side is SOUTH:
+        return None
     p = region.representative_point()
     return p.x, p.y
 
@@ -314,7 +321,7 @@ def draw_vfr_airspace(c, mp, terminals, enroute, airports, labels):
     surface_fill(c, mp, unary_union([surface, *outside]))
     cas_band(c, mp, cas)
     if not enroute.is_empty:
-        cas_line(c, mp, enroute, AIRWAY_INK, 0.7)
+        cas_line(c, mp, enroute, AIRWAY_INK, 1.1)
     for t in terminals:
         cas_line(c, mp, t["shape"])
         cas_line(c, mp, t["surface_shape"])
@@ -331,24 +338,21 @@ def draw_vfr_airspace(c, mp, terminals, enroute, airports, labels):
         c.restoreState()
     for t in terminals:
         name = t["airport"]["name"].upper()
-        for shape, inner, kind, limits in (
-            (t["surface_shape"], None, "CTR", CTR_LIMITS),
-            (t["shape"], t["surface_shape"], "CTA", CTA_LIMITS),
+        freq = t["airport"].get("unicom_mhz")
+        freq = f"{AG} {com_mhz(freq)}" if freq else None
+        for shape, inner, kind, limits, sides in (
+            (t["surface_shape"], None, "CTR", CTR_LIMITS, (NORTH,)),
+            (t["shape"], t["surface_shape"], "CTA", CTA_LIMITS, (NORTH, SOUTH)),
         ):
-            point = _label_point(shape, inner)
-            if point:
-                x, y = mp.point(*point)
-                labels.items.append(AirspaceLabel(x, y, f"{name} {kind}", "E", limits))
-    for (site, radius, _), free in zip(zones, outside, strict=True):
-        if free.is_empty:
-            continue  # wholly within CAS: not charted (CAA legend)
-        x, y = mp.point(site["x"], site["z"] + radius * NM * 0.72)
-        freq = com_mhz(site.get("unicom_mhz") or 122.8)
-        labels.items.append(
-            AirspaceLabel(
-                x, y, f"{site['name'].upper()} ATZ", AG, freq, ATZ_INK, priority=30
-            )
-        )
+            for side in sides:
+                point = _label_point(shape, inner, side)
+                if point:
+                    x, y = mp.point(*point)
+                    labels.items.append(
+                        AirspaceLabel(x, y, f"{name} {kind}", "E", limits, freq=freq)
+                    )
+    # ATZs are not lettered on the CAA charts: the aerodrome label carries
+    # the A/G frequency.
     return zones
 
 

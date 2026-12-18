@@ -59,7 +59,7 @@ ABBREVIATIONS = [
     ("SID", "Standard instrument departure"),
     ("TORA", "Take-off run available"),
     ("VOR", "VHF omnidirectional radio range"),
-    ("VRP", "Visual reporting point"),
+    ("VRP", "Visual reference point"),
 ]
 
 
@@ -179,7 +179,7 @@ class Site:
 <h2>2 Applicable ICAO documents</h2>
 <p>The AIP follows the structure of ICAO Annex 15 and the chart specifications of ICAO Annex 4. Instrument procedures were designed against FAA TERPS criteria and are presented in UK AIP form.</p>
 <h2>3 Source of the information</h2>
-<p>Aerodromes, runways, radio aids, terrain and visual reporting points come from the game data published by the <a href="https://github.com/{e(m["upstream"])}">upstream Bleakrock charts project</a> (edition {e(m["upstream_edition"])}, commit <code>{e(m.get("upstream_commit", ""))}</code>), regenerated here in UK style. Charts: {e(m["charts"])}.</p>
+<p>Aerodromes, runways, radio aids, terrain and visual reference points (VRPs) come from the game data published by the <a href="https://github.com/{e(m["upstream"])}">upstream Bleakrock charts project</a> (edition {e(m["upstream_edition"])}, commit <code>{e(m.get("upstream_commit", ""))}</code>), regenerated here in UK style. Charts: {e(m["charts"])}.</p>
 <h2>4 Publication</h2>
 <p>This AIP is rebuilt automatically whenever the upstream data changes. The source is at <a href="https://github.com/{e(m["repository"])}">github.com/{e(m["repository"])}</a>.</p>
 """,
@@ -455,8 +455,7 @@ class Site:
         ]
         vrps = [
             (
-                f"<b>{e(p['name'].upper())}</b>",
-                f"<code>{e(p['ident'])}</code>",
+                f"<b>VRP {e(p['name'].upper())}</b>",
                 grid(p["x"], p["y"], self.bounds),
                 "<br>".join(
                     f"{e(a['ident'])} {a['bearing']:03d}°G {a['nm']:.1f} NM"
@@ -471,8 +470,8 @@ class Site:
             "Name-code designators for significant points",
             "<h2>Significant points</h2>"
             + table(["Name-code", "Position (grid)", "Defined by", "ATS routes"], fixes)
-            + "<h2>Visual reporting points</h2><p>VRPs are charted on the 1:250 000 chart as a cross within a circle with the name in a blue box. Enter the code in the flight planner.</p>"
-            + table(["VRP", "Code", "Position (grid)", "From aerodrome"], vrps),
+            + "<h2>Visual reference points (VRP)</h2><p>VRPs are charted on the 1:250 000 chart as a cross within a circle, linked to a blue box headed VRP with the name. Search for the name in the flight planner.</p>"
+            + table(["VRP", "Position (grid)", "From aerodrome"], vrps),
         )
         self.page(
             "enr-6",
@@ -614,11 +613,10 @@ class Site:
         )
         vrp_table = (
             table(
-                ["VRP", "Code", "Bearing / distance from ARP", "Position (grid)"],
+                ["VRP", "Bearing / distance from ARP", "Position (grid)"],
                 [
                     (
-                        f"<b>{e(p['name'].upper())}</b>",
-                        f"<code>{e(p['ident'])}</code>",
+                        f"<b>VRP {e(p['name'].upper())}</b>",
                         f"{x['bearing']:03d}°G / {x['nm']:.1f} NM",
                         grid(p["x"], p["y"], self.bounds),
                     )
@@ -675,7 +673,7 @@ class Site:
 <h2>{code}.20 Local aerodrome regulations</h2>
 {"<ul>" + "".join(f"<li>{e(r)}</li>" for r in a["remarks"]) + "</ul>" if a["remarks"] else "<p>NIL</p>"}
 <h2>{code}.22 Flight procedures</h2>
-<h3>Visual reporting points</h3>
+<h3>Visual reference points (VRP)</h3>
 {vrp_table}
 <h3>Minimum sector altitudes</h3>
 {msa}
