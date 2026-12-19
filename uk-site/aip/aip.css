@@ -1,58 +1,97 @@
-.aip-bar {
-  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
-  background: var(--navy); color: #fff; padding: .45rem 1rem; position: sticky; top: 0; z-index: 5;
+/* Bleakrock eAIP: laid out after the UK eAIS package. A contents frame on the
+   left with tabs and a collapsible tree, the AIP sheet on the right. */
+body.eaip {
+  display: grid; grid-template-columns: 372px 1fr; height: 100vh; overflow: hidden;
+  font: 15px/1.35 Arial, "Helvetica Neue", Helvetica, sans-serif; color: #000; background: #fff;
 }
-.aip-title { font-weight: 700; letter-spacing: .08em; font-size: .85em; }
-.aip-status { margin-left: auto; font-size: .78em; background: var(--amber); color: #2b2100; padding: .1em .6em; border-radius: 3px; font-weight: 700; letter-spacing: .03em; }
-.aip-bar .button { background: #fff; color: var(--navy); border-color: #fff; }
-.aip-bar .button:hover { background: var(--magenta); color: #fff; border-color: var(--magenta); }
-.aip-layout { display: grid; grid-template-columns: 290px 1fr; min-height: calc(100vh - 48px); }
-.tree { background: var(--wash); border-right: 1px solid var(--rule); padding: 1rem .75rem; font-size: .88em; overflow: auto; max-height: calc(100vh - 48px); position: sticky; top: 48px; }
-.tree .home { display: block; font-weight: 700; margin-bottom: .75rem; text-decoration: none; }
-.tree summary { font-weight: 700; color: var(--navy); cursor: pointer; margin: .6rem 0 .3rem; font-size: .92em; }
-.tree ul { list-style: none; padding: 0 0 0 .4rem; margin: 0; }
-.tree li a { display: block; padding: .18rem .4rem; text-decoration: none; color: var(--ink); border-radius: 4px; }
-.tree li a b { color: var(--navy); font-weight: 700; margin-right: .3em; }
-.tree a.here { background: var(--navy); color: #fff; }
-.tree a.here b { color: var(--amber); }
-.aip-main { padding: 1.25rem 2rem 3rem; max-width: 1050px; }
-.aip-ref { font-size: .75em; letter-spacing: .08em; color: var(--muted); border-bottom: 2px solid var(--navy); padding-bottom: .35rem; margin: 0 0 1rem; }
-.aip-main h1 { font-size: 1.5rem; margin: 0 0 1rem; }
-.aip-main h1 .code { background: var(--navy); color: #fff; padding: .05em .45em; border-radius: 4px; margin-right: .35em; font-size: .85em; }
-.aip-main h2 { font-size: 1.05rem; margin: 1.6rem 0 .5rem; padding-bottom: .2rem; border-bottom: 1px solid var(--rule); }
-.aip-main h2 small { font-weight: 400; color: var(--muted); }
-.aip-main h3 { font-size: .95rem; margin: 1rem 0 .4rem; }
-table.aip { border-collapse: collapse; width: 100%; font-size: .9em; margin: .4rem 0 1rem; }
-table.aip th { background: #e8ebf3; color: var(--navy); text-align: left; padding: .35rem .5rem; border: 1px solid var(--rule); font-size: .92em; }
-table.aip td { padding: .35rem .5rem; border: 1px solid var(--rule); vertical-align: top; }
-table.aip tbody tr:nth-child(even) td { background: #fafbfd; }
+.eaip a { color: #1a1aff; text-decoration: none; }
+.eaip a:hover { text-decoration: underline; color: #1a1aff; }
+
+/* ---- contents frame ---- */
+.frame { display: flex; flex-direction: column; min-height: 0; background: #dedeef; border-right: 7px solid #c7c7d3; }
+.frame-head { display: flex; align-items: center; gap: .6rem; padding: .35rem .5rem .3rem; background: #fff; border-bottom: 1px solid #9a9ab0; }
+.wordmark { display: flex; align-items: center; gap: .3rem; font: italic 900 1.45rem/1 Arial, sans-serif; letter-spacing: .01em; color: #1d3a7a !important; text-decoration: none !important; }
+.wordmark img { width: 1.6rem; height: 1.6rem; }
+.package { text-align: center; flex: 1; font-size: .92em; line-height: 1.2; }
+.package b { display: block; font-size: 1.05em; }
+.package span { font-size: .88em; }
+.frame-links { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: .05rem 1.4rem; padding: .3rem .5rem .45rem; background: #fff; font-size: .98em; }
+.frame-links a:first-child { color: #000; }
+.frame-tabs { display: flex; gap: .2rem; padding: .35rem .5rem 0 3.8rem; background: #fff; border-bottom: 1px solid #7d7d95; }
+.frame-tabs a { font-size: .8em; font-weight: 700; padding: .05rem .45rem; border: 1px solid #7d7d95; border-bottom: 0; border-radius: 4px 4px 0 0; background: #c9cfe3; color: #2a3a8a; }
+.frame-tabs a.on { background: #fff; color: #000; position: relative; top: 1px; }
+.effective { margin: 0; padding: .35rem .5rem .3rem; background: #fff; text-align: center; font-size: 1.45rem; font-weight: 700; }
+.tree { flex: 1; overflow: auto; background: #fff; padding-bottom: 2rem; white-space: nowrap; font-size: .95em; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree summary { list-style: none; cursor: pointer; }
+.tree summary::-webkit-details-marker { display: none; }
+.part > summary { background: #0b0b85; color: #fff; font-weight: 700; padding: .05rem .5rem; margin-top: 1px; }
+.part > summary::before { content: "+"; display: inline-block; width: .9em; }
+.part[open] > summary::before { content: "-"; }
+.chapters summary, .chapters .leaf > a { display: block; color: #1a1aff; padding: .02rem 0 .02rem .15rem; }
+.chapters summary::before { content: "+"; display: inline-block; width: .7em; color: #1a1aff; }
+.chapters details[open] > summary::before { content: "-"; }
+.chapters .leaf > a { padding-left: .85em; }
+.chapters details ul { padding-left: 1.1em; }
+.chapters summary a { color: #1a1aff; }
+.tree a.here { background: #0b0b85; color: #fff !important; }
+
+/* ---- the sheet ---- */
+.sheet { overflow: auto; padding: .6rem 1.75rem 3rem; min-width: 0; }
+.sheet-head, .sheet-foot { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 1rem; font-size: .82em; }
+.sheet-head { border-bottom: 1px solid #000; padding-bottom: .3rem; margin-bottom: 1rem; }
+.sheet-foot { border-top: 1px solid #000; padding-top: .3rem; margin-top: 2.5rem; grid-template-columns: 3fr 1fr; color: #333; }
+.sheet-head .centre { text-align: center; }
+.sheet-head .right, .sheet-foot .right { text-align: right; }
+.sheet h1 { font-size: 1.12rem; font-weight: 700; text-align: center; margin: .2rem 0 1rem; color: #000; }
+.sheet h2 { font-size: 1rem; font-weight: 700; margin: 1.4rem 0 .45rem; color: #000; text-transform: uppercase; }
+.sheet h2 small { font-weight: 400; text-transform: none; color: #333; }
+.sheet h3 { font-size: .95rem; margin: 1rem 0 .35rem; color: #000; }
+.sheet p, .sheet li { max-width: 62rem; }
+.sheet .button { background: none; border: 0; padding: 0; color: #1a1aff; font: inherit; font-weight: 400; border-radius: 0; text-decoration: underline; }
+.sheet .button:hover { background: none; color: #1a1aff; }
+table.aip { border-collapse: collapse; width: 100%; max-width: 62rem; font-size: .92em; margin: .35rem 0 1rem; }
+table.aip th { background: #fff; color: #000; text-align: left; padding: .25rem .45rem; border: 1px solid #000; font-weight: 700; }
+table.aip td { padding: .25rem .45rem; border: 1px solid #000; vertical-align: top; }
 table.kv thead { display: none; }
 table.kv td:first-child { width: 38%; }
+table.numbered td:first-child { width: 2.2em; text-align: center; }
+table.numbered td:nth-child(2) { width: 38%; }
 table.route td:first-child { white-space: nowrap; }
-ul.notes { font-size: .88em; color: var(--muted); margin-top: -.4rem; }
-.lede { font-size: 1.1em; }
+ul.notes { font-size: .88em; color: #333; margin-top: -.4rem; }
+.lede { font-size: 1.05em; }
 .sketch-wrap { margin: 1rem 0; max-width: 460px; }
-.sketch { width: 100%; border: 1px solid var(--navy); font: 12px var(--font); fill: var(--navy); }
+.sketch { width: 100%; border: 1px solid #000; font: 12px Arial, sans-serif; fill: #1d2d6e; }
 .sketch .arp { fill: var(--magenta); font-weight: 700; }
-.sketch-wrap figcaption, .chart-pair figcaption { font-size: .82em; color: var(--muted); margin-top: .3rem; }
-.chart-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; }
-.chart-pair img { width: 100%; border: 1px solid var(--rule); }
-.cover { border: 3px double var(--navy); padding: 1.5rem; margin-bottom: 1.5rem; text-align: center; }
-.cover-kicker { letter-spacing: .2em; text-transform: uppercase; color: var(--magenta); font-weight: 700; margin: 0; }
-.cover-title { font-size: 1.6rem; font-weight: 800; color: var(--navy); margin: .3rem 0 .75rem; }
-.contents { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
-.contents ul { list-style: none; padding: 0; columns: 1; }
-.contents li { padding: .15rem 0; }
-.contents li b { color: var(--navy); display: inline-block; min-width: 5.5em; }
-.aip-foot { margin-top: 2.5rem; font-size: .8em; color: var(--muted); border-top: 1px solid var(--rule); padding-top: .75rem; }
+.sketch-wrap figcaption, .chart-pair figcaption { font-size: .82em; color: #333; margin-top: .3rem; }
+.chart-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; max-width: 62rem; }
+.chart-pair img { width: 100%; border: 1px solid #000; }
+
+/* ---- cover page ---- */
+.sheet.cover { padding: .6rem; }
+.banner { background: #17566b; color: #fff; text-align: center; padding: 1.6rem 1rem 1.2rem; }
+.banner-mark { display: inline-flex; align-items: center; gap: .6rem; font: italic 900 3.4rem/1 Arial, sans-serif; letter-spacing: .02em; }
+.banner-mark img { width: 3rem; height: 3rem; }
+.banner p { margin: .35rem 0 0; font-size: 1.45rem; font-weight: 700; }
+.cover-body { max-width: 740px; padding: 0 .1rem; }
+.cover-body h2 { text-transform: none; font-size: 1.2rem; margin: 1.1rem 0 .55rem; }
+.box { border: 1px solid #333; padding: .55rem .7rem; min-height: 3.4rem; font-size: 1.02em; }
+table.changes { border-collapse: collapse; width: 100%; }
+table.changes td { padding: .1rem 0; vertical-align: top; }
+table.changes td:first-child { width: 10.5rem; }
+.small { font-size: .82em; color: #333; margin-top: 1.5rem; }
+
 @media (max-width: 820px) {
-  .aip-layout { grid-template-columns: 1fr; }
-  .tree { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--rule); }
-  .tree details:not([open]) ul { display: none; }
-  .aip-main { padding: 1rem; }
+  body.eaip { display: block; height: auto; overflow: visible; }
+  .frame { border-right: 0; border-bottom: 7px solid #c7c7d3; }
+  .tree { max-height: 45vh; }
+  .sheet { padding: .6rem .8rem 2rem; }
   table.aip { display: block; overflow-x: auto; }
+  .banner-mark { font-size: 2.2rem; }
+  .banner p { font-size: 1.05rem; }
 }
 @media print {
-  .aip-bar, .tree { display: none; }
-  .aip-layout { display: block; }
+  .frame { display: none; }
+  body.eaip { display: block; height: auto; overflow: visible; }
+  .sheet { overflow: visible; }
 }

@@ -28,6 +28,48 @@ ENR = [
     ("enr-4-4", "ENR 4.4", "Name-code designators for significant points"),
     ("enr-6", "ENR 6", "En-route charts"),
 ]
+# The eAIP contents tree: chapters, each a list of the sections above.
+CHAPTERS = {
+    "GEN": [
+        ("GEN 0", "", ["gen-0-1"]),
+        ("GEN 2", "TABLES AND CODES", ["gen-2-1", "gen-2-2"]),
+        ("GEN 3", "SERVICES", ["gen-3-2", "gen-3-4"]),
+    ],
+    "ENR": [
+        ("ENR 1", "GENERAL RULES AND PROCEDURES", ["enr-1-7"]),
+        ("ENR 2", "AIR TRAFFIC SERVICES AIRSPACE", ["enr-2-1"]),
+        ("ENR 3", "ATS ROUTES", ["enr-3-1"]),
+        ("ENR 4", "RADIO NAVIGATION AIDS/SYSTEMS", ["enr-4-1", "enr-4-4"]),
+        ("ENR 6", "EN-ROUTE CHARTS", None),
+    ],
+}
+# AD 2 subsections published for every aerodrome.
+AD2_SECTIONS = [
+    (1, "Aerodrome location indicator and name"),
+    (2, "Aerodrome geographical and administrative data"),
+    (3, "Operational hours"),
+    (4, "Handling services and facilities"),
+    (12, "Runway physical characteristics"),
+    (13, "Declared distances"),
+    (14, "Approach and runway lighting"),
+    (17, "Air traffic services airspace"),
+    (18, "ATS communication facilities"),
+    (19, "Radio navigation and landing aids"),
+    (20, "Local aerodrome regulations"),
+    (22, "Flight procedures"),
+    (24, "Charts related to an aerodrome"),
+]
+# Pages reached from the tabs and links of the contents frame.
+EXTRA = {
+    "amdt": ("AMDT", "Amendments"),
+    "sups": ("SUP", "AIP Supplements"),
+    "aics": ("AIC", "Aeronautical Information Circulars"),
+    "history": ("HISTORY", "Issue history"),
+    "help": ("HELP", "Using this eAIP"),
+}
+HERE, ON = ' class="here"', ' class="on"'
+TABS = [("index", "AIP"), ("amdt", "AMDT"), ("sups", "SUPs"), ("aics", "AICs")]
+
 ABBREVIATIONS = [
     ("AAL", "Above aerodrome level"),
     ("A/G", "Air/Ground communication service"),
@@ -103,63 +145,135 @@ class Site:
         self.aerodromes = sorted(data["aerodromes"], key=lambda a: a["name"])
 
     def nav(self, current):
-        here = ' class="here"'
+        """The left-hand contents frame of the eAIP."""
+        sections = {slug: (code, title) for slug, code, title in GEN + ENR}
 
-        def items(entries):
-            return "".join(
-                f'<li><a href="{slug}.html"{here if slug == current else ""}>'
-                f"<b>{code}</b> {escape(title)}</a></li>"
-                for slug, code, title in entries
+        def leaf(href, text, here=False):
+            return f'<li class="leaf"><a href="{href}"{HERE if here else ""}>{text}</a></li>'
+
+        def branch(label, children, open_=False):
+            return (
+                f"<li><details{' open' if open_ else ''}><summary>{label}</summary>"
+                f"<ul>{''.join(children)}</ul></details></li>"
             )
 
-        ad = [("ad-1-3", "AD 1.3", "Index to aerodromes")] + [
-            (f"ad-2-{a['ident'].lower()}", f"AD 2.{a['ident']}", a["name"].upper())
-            for a in self.aerodromes
-        ]
-        return (
-            '<nav class="tree" aria-label="AIP contents">'
-            f'<a class="home{" here" if current == "index" else ""}" href="index.html">AIP contents</a>'
-            f"<details open><summary>PART 1 – GENERAL (GEN)</summary><ul>{items(GEN)}</ul></details>"
-            f"<details open><summary>PART 2 – EN-ROUTE (ENR)</summary><ul>{items(ENR)}</ul></details>"
-            f"<details{' open' if current.startswith('ad') else ''}><summary>PART 3 – AERODROMES (AD)</summary><ul>{items(ad)}</ul></details>"
-            "</nav>"
-        )
+        def chapters(part):
+            out = []
+            for code, title, slugs in CHAPTERS[part]:
+                label = e(f"{code} {title}".strip())
+                if slugs is None:
+                    slug = code.lower().replace(" ", "-")
+                    out.append(leaf(f"{slug}.html", label, slug == current))
+                    continue
+                kids = [
+                    leaf(
+                        f"{slug}.html",
+                        e(f"{sections[slug][0]} {sections[slug][1].upper()}"),
+                        slug == current,
+                    )
+                    for slug in slugs
+                ]
+                out.append(branch(label, kids, current in slugs))
+            return out
 
-    def page(self, slug, code, title, body):
+        aerodromes = []
+        for a in self.aerodromes:
+            slug = f"ad-2-{a['ident'].lower()}"
+            kids = [
+                leaf(
+                    f"{slug}.html#ad2-{n}",
+                    e(f"{a['ident']} AD 2.{n} {title.upper()}"),
+                )
+                for n, title in AD2_SECTIONS
+            ]
+            aerodromes.append(
+                branch(
+                    f'<a href="{slug}.html"{HERE if slug == current else ""}>{e(a["ident"])} {e(a["name"].upper())}</a>',
+                    kids,
+                    slug == current,
+                )
+            )
+        ad = [
+            branch(
+                "AD 1 AERODROMES/HELIPORTS - INTRODUCTION",
+                [
+                    leaf(
+                        "ad-1-3.html", "AD 1.3 INDEX TO AERODROMES", current == "ad-1-3"
+                    )
+                ],
+                current == "ad-1-3",
+            ),
+            branch("AD 2 AERODROMES", aerodromes, current.startswith("ad-2-")),
+        ]
+
+        def part(title, items, open_=True):
+            return (
+                f'<details class="part"{" open" if open_ else ""}><summary>{title}</summary>'
+                f'<ul class="chapters">{"".join(items)}</ul></details>'
+            )
+
         m = self.meta
-        status = (
-            "PREVIEW – rendered from atlas data – NOT FOR RELEASE"
-            if self.data.get("preview")
-            else f"AMDT {e(m['edition'])} – WEF {e(m['effective'])}"
+        tabs = "".join(
+            f'<a href="{slug}.html"{ON if slug == current or (slug == "index" and current not in dict(TABS)) else ""}>{label}</a>'
+            for slug, label in TABS
         )
+        effective = (
+            "PREVIEW – NOT FOR RELEASE"
+            if self.data.get("preview")
+            else f"Effective {e(m.get('effective_text') or m['effective'])}"
+        )
+        return f"""<aside class="frame" aria-label="AIP contents">
+<div class="frame-head">
+  <a class="wordmark" href="index.html"><img src="../icon.svg" alt=""> BLEAKROCK</a>
+  <div class="package"><b>eAIS Package Bleakrock</b><span>See <a href="index.html">cover page</a> for details.</span></div>
+</div>
+<div class="frame-links">
+  <a href="history.html">History</a><a href="help.html">Help</a><a href="../plan/">Flight planner</a>
+  <a href="gen-3-2.html">PDF</a><a href="gen-0-1.html">About</a><a href="../index.html">Bleakrock site</a>
+</div>
+<nav class="frame-tabs">{tabs}</nav>
+<p class="effective">{effective}</p>
+<div class="tree">
+{part("PART 1 - GENERAL (GEN)", chapters("GEN"))}
+{part("PART 2 - EN-ROUTE (ENR)", chapters("ENR"))}
+{part("PART 3 - AERODROMES (AD)", ad)}
+</div>
+</aside>"""
+
+    def page(self, slug, code, title, body, cover=False):
+        m = self.meta
+        amdt = "PREVIEW" if self.data.get("preview") else f"AMDT {e(m['edition'])}"
+        effective = e(m.get("effective_text") or m["effective"])
+        heading = e(title.upper()) if slug in EXTRA else f"{e(code)} {e(title.upper())}"
+        if cover:
+            content = body
+        else:
+            content = f"""<div class="sheet-head">
+  <div><b>AIP</b><br>{e(code)}</div>
+  <div class="centre"><b>BLEAKROCK</b><br>{e(title.upper())}</div>
+  <div class="right">{effective}<br>{amdt}</div>
+</div>
+<h1>{heading}</h1>
+{body}
+<div class="sheet-foot">
+  <div>Bleakrock AIS · simulation use only in <i>Deadstick – Bush Pilot Simulator</i>. Not for real-world navigation. Game build {e(self.data["game_build"])}.</div>
+  <div class="right">{amdt}</div>
+</div>"""
         html = f"""<!DOCTYPE html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(code)} {e(title)} – Bleakrock AIP</title>
+<title>{e(code)} {e(title)} – Bleakrock eAIP</title>
 <link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="aip.css">
 <link rel="icon" href="../icon.svg">
 </head>
-<body class="aip-page">
-<header class="aip-bar">
-  <a class="brand" href="../index.html"><img src="../icon.svg" alt=""> Bleakrock</a>
-  <div class="aip-title">AERONAUTICAL INFORMATION PUBLICATION</div>
-  <div class="aip-status">{status}</div>
-  <a class="button small" href="../plan/">Flight planner</a>
-</header>
-<div class="aip-layout">
+<body class="eaip">
 {self.nav(slug)}
-<main class="aip-main">
-<p class="aip-ref">BLEAKROCK AIP &nbsp;•&nbsp; {e(code)} &nbsp;•&nbsp; GAME BUILD {e(self.data["game_build"])}</p>
-<h1><span class="code">{e(code)}</span> {e(title)}</h1>
-{body}
-<footer class="aip-foot">
-<p>For simulation use only, in <i>Deadstick – Bush Pilot Simulator</i>. Not for real-world navigation. Airspace, routes and procedures are fictional.</p>
-</footer>
+<main class="sheet{" cover" if cover else ""}">
+{content}
 </main>
-</div>
 </body>
 </html>
 """
@@ -545,7 +659,11 @@ class Site:
         ]
 
         def rows(pairs):
-            return table(["", ""], [(f"<b>{e(k)}</b>", v) for k, v in pairs], "kv")
+            return table(
+                ["", "", ""],
+                [(n, e(k), v) for n, (k, v) in enumerate(pairs, 1)],
+                "kv numbered",
+            )
 
         runway_rows, declared, lighting = [], [], []
         for r in a["runways"]:
@@ -651,35 +769,35 @@ class Site:
                 )
             )
         body = f"""
-<p class="lede"><b>{e(ident)} – {e(a["name"].upper())}</b> &nbsp; <a class="button small" href="../plan/#add=APT:{e(ident)}">Add to flight plan</a></p>
-<h2>{code}.1 Aerodrome location indicator and name</h2>
+<p class="lede"><a class="button small" href="../plan/#add=APT:{e(ident)}">Add to flight plan</a> · <a class="button small" href="../plan/">Open the flight planner</a></p>
+<h2 id="ad2-1">{e(ident)} AD 2.1 AERODROME LOCATION INDICATOR AND NAME</h2>
 <p><b>{e(ident)} – {e(a["name"].upper())}</b></p>
-<h2>{code}.2 Aerodrome geographical and administrative data</h2>
+<h2 id="ad2-2">{e(ident)} AD 2.2 AERODROME GEOGRAPHICAL AND ADMINISTRATIVE DATA</h2>
 {rows([("ARP position (grid)", grid(a["x"], a["y"], self.bounds)), ("Elevation", f"{a['elev_ft']} ft AMSL"), ("Magnetic variation", "0° (grid)"), ("Types of traffic permitted", "VFR" + ("/IFR" if a["plates"] else "")), ("Remarks", "Simulation only")])}
-<h2>{code}.3 Operational hours</h2>
+<h2 id="ad2-3">{e(ident)} AD 2.3 OPERATIONAL HOURS</h2>
 {rows([("Aerodrome operator", "H24"), ("A/G", "H24")])}
-<h2>{code}.4 Handling services and facilities</h2>
+<h2 id="ad2-4">{e(ident)} AD 2.4 HANDLING SERVICES AND FACILITIES</h2>
 {rows([("Fuel types", "AVGAS" if a["fuel"] else "NIL"), ("Landing fee (in-game currency)", f"{a['fee']}" if a.get("fee") is not None else "—")])}
-<h2>{code}.12 Runway physical characteristics</h2>
+<h2 id="ad2-12">{e(ident)} AD 2.12 RUNWAY PHYSICAL CHARACTERISTICS</h2>
 {table(["Designation", "Bearing", "Dimensions (m)", "Surface"], runway_rows)}
-<h2>{code}.13 Declared distances</h2>
+<h2 id="ad2-13">{e(ident)} AD 2.13 DECLARED DISTANCES</h2>
 {table(["RWY", "TORA (m)", "TODA (m)", "ASDA (m)", "LDA (m)"], declared)}
-<h2>{code}.14 Approach and runway lighting</h2>
+<h2 id="ad2-14">{e(ident)} AD 2.14 APPROACH AND RUNWAY LIGHTING</h2>
 {table(["RWY", "Lighting"], lighting)}
-<h2>{code}.17 Air traffic services airspace</h2>
+<h2 id="ad2-17">{e(ident)} AD 2.17 AIR TRAFFIC SERVICES AIRSPACE</h2>
 {airspace}
-<h2>{code}.18 ATS communication facilities</h2>
+<h2 id="ad2-18">{e(ident)} AD 2.18 ATS COMMUNICATION FACILITIES</h2>
 {table(["Service", "Callsign", "Frequency (MHz)", "Hours"], [("A/G", f"{e(a['name'].upper())} RADIO", e(a["ag"]), "H24")])}
-<h2>{code}.19 Radio navigation and landing aids</h2>
+<h2 id="ad2-19">{e(ident)} AD 2.19 RADIO NAVIGATION AND LANDING AIDS</h2>
 {table(["Type", "ID", "Frequency", "CH", "Position (grid)"], [(e(n["type"]), e(n["ident"]), f"{e(n['freq'])} {'kHz' if n['type'] == 'NDB' else 'MHz'}", e(n["channel"]), grid(n["x"], n["y"], self.bounds)) for n in navs]) if navs else "<p>NIL</p>"}
-<h2>{code}.20 Local aerodrome regulations</h2>
+<h2 id="ad2-20">{e(ident)} AD 2.20 LOCAL AERODROME REGULATIONS</h2>
 {"<ul>" + "".join(f"<li>{e(r)}</li>" for r in a["remarks"]) + "</ul>" if a["remarks"] else "<p>NIL</p>"}
-<h2>{code}.22 Flight procedures</h2>
+<h2 id="ad2-22">{e(ident)} AD 2.22 FLIGHT PROCEDURES</h2>
 <h3>Visual reference points (VRP)</h3>
 {vrp_table}
 <h3>Minimum sector altitudes</h3>
 {msa}
-<h2>{code}.24 Charts related to an aerodrome</h2>
+<h2 id="ad2-24">{e(ident)} AD 2.24 CHARTS RELATED TO AN AERODROME</h2>
 {table(["Chart", ""], chart_rows)}
 <figure class="sketch-wrap">{self.sketch(a)}<figcaption>{e(a["name"].upper())} – aerodrome sketch, not for navigation. Runways to scale.</figcaption></figure>
 """
@@ -722,27 +840,128 @@ class Site:
             self.aerodrome(a, book)
 
     def index(self):
-        sections = "".join(
-            f'<li><a href="{slug}.html"><b>{code}</b> {escape(title)}</a></li>'
-            for slug, code, title in GEN + ENR
+        m, d = self.meta, self.data
+        preview = d.get("preview")
+        effective = e(m.get("effective_text") or m["effective"])
+
+        def size(name):
+            path = self.out / "charts" / name
+            if not path.exists():
+                return ""
+            return f" (Size {path.stat().st_size / 1e6:.1f} MB)"
+
+        def box(inner=""):
+            return f'<div class="box">{inner}</div>'
+
+        amdt = "PREVIEW" if preview else f"AIP AMDT {e(m['edition'])}"
+        files = [
+            ("Bleakrock-Terminal-Charts.pdf", "Complete AD 2 terminal book in PDF"),
+            ("Bleakrock-VFR-Sectional.pdf", "ICAO 1:250 000 VFR chart in PDF"),
+            ("Bleakrock-IFR-Enroute.pdf", "ENR 6 chart in PDF"),
+        ]
+        description = "<br>".join(
+            f'{amdt} (<a href="charts/{name}">{text}</a>){size(name)}'
+            for name, text in files
+            if (self.out / "charts" / name).exists() or name != files[0][0]
+        )
+        terminal = bool(m.get("terminal"))
+        changes = [
+            (
+                "GEN 0.1",
+                f"Source data: upstream edition {e(m.get('upstream_edition', ''))}, game build {e(d['game_build'])}.",
+            ),
+            ("GEN 3.2", f"Charts: {e(m.get('charts', ''))}."),
+            ("ENR 3.1", f"{len({r['id'] for r in d['routes']})} lower ATS routes."),
+            (
+                "AD 2",
+                f"{len(self.aerodromes)} aerodromes."
+                + (
+                    " AD 2 charts published individually in AD 2.24."
+                    if terminal
+                    else " AD 2 charts not included in this issue."
+                ),
+            ),
+        ]
+        body = f"""<div class="banner">
+  <div class="banner-mark"><img src="../icon.svg" alt=""> BLEAKROCK</div>
+  <p>Consult NOTAM for Latest Information</p>
+  <p>eAIS Package Bleakrock</p>
+</div>
+<div class="cover-body">
+<h2>Information on this eAIP</h2>
+{box(f"Effective date: {effective}<br>Publication date: {effective}" if not preview else "PREVIEW – rendered from atlas data – NOT FOR RELEASE")}
+<h2>Description</h2>
+{box(description)}
+<h2>NOTAM incorporated in this Amendment</h2>
+{box()}
+<h2>New/cancelled/replaced AIP SUP</h2>
+{box()}
+<h2>New/cancelled/replaced AIC</h2>
+{box()}
+<h2>Changes in this issue</h2>
+{box('<table class="changes">' + "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in changes) + "</table>")}
+<p class="small">Bleakrock AIS publishes this eAIP for simulation use only in <i>Deadstick – Bush Pilot Simulator</i>. It is not an official publication and must not be used for real-world navigation.</p>
+</div>"""
+        self.page("index", "AIP", "Cover page", body, cover=True)
+
+    def extras(self):
+        m, d = self.meta, self.data
+        preview = d.get("preview")
+        effective = e(m.get("effective_text") or m["effective"])
+        edition = "PREVIEW" if preview else e(m["edition"])
+        repo = e(m.get("repository", ""))
+        self.page(
+            "amdt",
+            *EXTRA["amdt"],
+            table(
+                ["AIRAC AMDT", "Publication date", "Effective date", "Content"],
+                [
+                    (
+                        f"<b>{edition}</b>",
+                        effective,
+                        effective,
+                        f"Whole AIP regenerated for game build {e(d['game_build'])}.",
+                    )
+                ],
+            ),
+        )
+        for slug in ("sups", "aics"):
+            heading = "AIP SUP" if slug == "sups" else "AIC"
+            self.page(
+                slug,
+                *EXTRA[slug],
+                table(
+                    [heading, "Subject", "Effective", "Cancelled"], [("", "", "", "")]
+                ),
+            )
+        self.page(
+            "history",
+            *EXTRA["history"],
+            table(
+                ["Issue", "Effective date", "Status"],
+                [(f"<b>{edition}</b>", effective, "Current")],
+            )
+            + f'<p>Earlier issues are kept as chart releases at <a href="https://github.com/{repo}/releases">github.com/{repo}/releases</a>.</p>',
         )
         self.page(
-            "index",
-            "AIP",
-            "Contents",
-            f"""
-<div class="cover">
-<p class="cover-kicker">Bleakrock FIR</p>
-<p class="cover-title">Integrated Aeronautical Information Package</p>
-<p>{"<b>PREVIEW.</b> Charts in this edition were rendered from the published atlas data without a game install." if self.data.get("preview") else ""}
-Game build {e(self.data["game_build"])} · upstream edition {e(self.meta["upstream_edition"])}</p>
-</div>
-<div class="contents">
-<section><h2>GEN and ENR</h2><ul>{sections}</ul></section>
-<section><h2>AD</h2><ul><li><a href="ad-1-3.html"><b>AD 1.3</b> Index to aerodromes</a></li>{"".join(f'<li><a href="ad-2-{a["ident"].lower()}.html"><b>AD 2.{e(a["ident"])}</b> {e(a["name"].upper())}</a></li>' for a in self.aerodromes)}</ul></section>
-</div>
-""",
+            "help",
+            *EXTRA["help"],
+            """<p>The contents frame on the left lists the three parts of the AIP. Click <b>+</b> to open a chapter, then a section to show it here. Under AD 2, open an aerodrome to jump straight to one of its subsections.</p>
+<p>The <b>AMDT</b>, <b>SUPs</b> and <b>AICs</b> tabs show the amendment in force, AIP Supplements and Aeronautical Information Circulars. Bleakrock has no Supplements or Circulars.</p>
+<p>Each aerodrome's AD 2.24 links to its charts, one PDF per chart. Use <b>Add to flight plan</b> on an aerodrome page to send it to the flight planner.</p>""",
         )
+
+
+def effective_text(meta):
+    """``2026-12-19`` -> ``19 DEC 2026``; anything else unchanged."""
+    from datetime import date
+
+    try:
+        return (
+            date.fromisoformat(meta.get("effective", "")).strftime("%d %b %Y").upper()
+        )
+    except (TypeError, ValueError):
+        return meta.get("effective", "")
 
 
 def thumbnails(out):
@@ -761,9 +980,10 @@ def thumbnails(out):
 def generate(out, data, meta, book=None, register=None):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    meta = dict(meta, terminal=bool(book))
+    meta = dict(meta, terminal=bool(book), effective_text=effective_text(meta))
     site = Site(out, data, meta)
     site.index()
+    site.extras()
     site.gen()
     site.enr()
     site.ad(book)

@@ -91,6 +91,9 @@ def test_aip_pages_follow_the_uk_layout(tmp_path, data):
     pages = {p.name for p in tmp_path.glob("*.html")}
     for page in (
         "index.html",
+        "amdt.html",
+        "sups.html",
+        "aics.html",
         "gen-2-1.html",
         "enr-2-1.html",
         "enr-3-1.html",
@@ -103,8 +106,9 @@ def test_aip_pages_follow_the_uk_layout(tmp_path, data):
     assert len([p for p in pages if p.startswith("ad-2-")]) == len(FEATURES["groups"])
     morton = (tmp_path / "ad-2-mtn.html").read_text(encoding="utf-8")
     for text in (
-        "AD 2.MTN.12 Runway physical characteristics",
-        "AD 2.MTN.13 Declared distances",
+        "MTN AD 2.12 RUNWAY PHYSICAL CHARACTERISTICS",
+        "MTN AD 2.13 DECLARED DISTANCES",
+        'href="ad-2-mtn.html#ad2-24"',
         "MORTON RADIO",
         "122.800",
         "PREVIEW",
@@ -112,6 +116,16 @@ def test_aip_pages_follow_the_uk_layout(tmp_path, data):
     ):
         assert text in morton, text
     assert "UNICOM" not in morton and "Victor" not in morton
+    cover = (tmp_path / "index.html").read_text(encoding="utf-8")
+    for text in (
+        "Information on this eAIP",
+        "NOTAM incorporated in this Amendment",
+        "New/cancelled/replaced AIP SUP",
+        "New/cancelled/replaced AIC",
+        "Changes in this issue",
+        "PART 3 - AERODROMES (AD)",
+    ):
+        assert text in cover, text
     gen = (tmp_path / "gen-2-1.html").read_text(encoding="utf-8")
     assert "18000 ft" in gen and "grid" in gen
 

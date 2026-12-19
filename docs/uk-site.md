@@ -63,6 +63,8 @@ The planner is plain JavaScript (`uk-site/plan/plan.js`) on [Leaflet](https://le
 
 **Aerodrome information.** As in a desktop planner, open an aerodrome from its map pop-up (*Info & charts*), from the ⓘ beside a route waypoint, from the brief, or from **Aerodromes** in the top bar. The panel has Info, Runways, Radio, Charts and Notes tabs. On the Charts tab, each AD 2 chart opens in a viewer with zoom and previous and next controls, or as its own PDF.
 
+**The AIP layout.** The AIP follows the UK eAIS package. A contents frame on the left holds History, Help and About links, AIP, AMDT, SUPs and AICs tabs, the effective date, and a tree of the three parts with expandable chapters. Under AD 2, each aerodrome expands to its numbered subsections. The cover page carries the eAIP information, the amendment's PDFs and a list of the changes in this issue. Bleakrock has no NOTAM, AIP Supplements or AICs, so those boxes and pages are left blank. The content pages carry an AIP header and footer, item-numbered AD 2 tables and *ident AD 2.n* headings.
+
 **Per-chart PDFs.** When the site is built with a terminal book, `tools/uk_site.py` splits it at its bookmarks into one PDF per chart in `aip/charts/ad2/<ident>/`, plus a JPEG of each page for the viewer. A chart with continuation sheets keeps all of its pages. AD 2.24 on each aerodrome page links to these files. The complete book is still published under GEN.
 
 Routes, settings and saved routes are kept in the browser's local storage. A shared link encodes the waypoints and per-leg altitudes in the URL fragment. `#add=APT:BS` (used by the AIP's *Add to flight plan* buttons) appends a waypoint to the route in progress.
