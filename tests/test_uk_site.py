@@ -75,17 +75,19 @@ def test_navdata_uses_uk_formats(data):
     assert len(data["vrps"]) == len(FEATURES["reporting_points"])
 
 
+META = {
+    "edition": "PREVIEW",
+    "effective": "Not for release",
+    "upstream_edition": "v1.6.1",
+    "upstream_commit": "abc",
+    "repository": "rmagid1010/bleakrock-charts",
+    "upstream": "RISCfuture/bleakrock-charts",
+    "charts": "Rendered from atlas data",
+}
+
+
 def test_aip_pages_follow_the_uk_layout(tmp_path, data):
-    meta = {
-        "edition": "PREVIEW",
-        "effective": "Not for release",
-        "upstream_edition": "v1.6.1",
-        "upstream_commit": "abc",
-        "repository": "rmagid1010/bleakrock-charts",
-        "upstream": "RISCfuture/bleakrock-charts",
-        "charts": "Rendered from atlas data",
-    }
-    uk_aip.generate(tmp_path, data, meta)
+    uk_aip.generate(tmp_path, data, META)
     pages = {p.name for p in tmp_path.glob("*.html")}
     for page in (
         "index.html",
@@ -112,3 +114,54 @@ def test_aip_pages_follow_the_uk_layout(tmp_path, data):
     assert "UNICOM" not in morton and "Victor" not in morton
     gen = (tmp_path / "gen-2-1.html").read_text(encoding="utf-8")
     assert "18000 ft" in gen and "grid" in gen
+
+
+def test_navdata_carries_the_vfr_chart_mefs():
+    sites = uk_atlas_cache.airports(FEATURES)
+    cell = {"bounds_m": [0, 0, 18520, 18520], "ft": 2700}
+    airspace = {"routes": [], "mef": [cell]}
+    assert uk_site.navdata(FEATURES, airspace, sites)["mef"] == [cell]
+
+
+def book(path):
+    """A terminal book: an index, then Morton with a two-page chart, then Oakden."""
+    import pymupdf
+
+    document = pymupdf.open()
+    for n in range(6):
+        document.new_page(width=396, height=612).insert_text((40, 60), f"page {n + 1}")
+    document.set_toc(
+        [
+            [1, "Aerodrome index", 1],
+            [1, "Morton  MTN", 2],
+            [2, "AD 2-MTN-2-1 Aerodrome chart", 2],
+            [2, "AD 2-MTN-2-2 Aerodrome data", 3],
+            [2, "AD 2-MTN-8-1 VOR/DME-A", 5],
+            [1, "Oakden  OKN", 6],
+            [2, "AD 2-OKN-2-1 Aerodrome chart", 6],
+        ]
+    )
+    document.save(path)
+
+
+def test_terminal_book_is_split_into_one_pdf_per_chart(tmp_path, data):
+    import pymupdf
+
+    book(tmp_path / "book.pdf")
+    index = uk_site.terminal_index(tmp_path / "book.pdf")
+    assert [(c["page"], c["last"]) for c in index["MTN"]] == [(2, 2), (3, 4), (5, 5)]
+    assert [(c["page"], c["last"]) for c in index["OKN"]] == [(6, 6)]
+    uk_site.split_terminal(tmp_path / "book.pdf", index, tmp_path / "charts" / "ad2")
+    data_sheet = index["MTN"][1]
+    assert data_sheet["file"] == "ad2/mtn/ad-2-mtn-2-2-aerodrome-data.pdf"
+    with pymupdf.open(tmp_path / "charts" / data_sheet["file"]) as single:
+        assert [p.get_text().strip() for p in single] == ["page 3", "page 4"]
+    assert len(data_sheet["images"]) == 2
+    for chart in index["MTN"] + index["OKN"]:
+        assert (tmp_path / "charts" / chart["file"]).exists()
+        assert all((tmp_path / "charts" / i).exists() for i in chart["images"])
+
+    uk_aip.generate(tmp_path / "aip", data, META, index)
+    morton = (tmp_path / "aip" / "ad-2-mtn.html").read_text(encoding="utf-8")
+    assert 'href="charts/ad2/mtn/ad-2-mtn-8-1-vor-dme-a.pdf"' in morton
+    assert "Terminal-Charts.pdf#page" not in morton

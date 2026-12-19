@@ -5,6 +5,11 @@
 const NM_M = 1852;
 const SNAP_PX = 14;
 const CORRIDOR_NM = 5;
+// UK VFR safety altitude: terrain within 5 NM + 300 ft for unmarked
+// obstacles + 1000 ft, or the highest MEF crossed + 1000 ft (the MEF already
+// includes the 300 ft), whichever is higher.
+const OBSTACLE_ALLOWANCE_FT = 300;
+const CLEARANCE_FT = 1000;
 const STORE = "bleakrock-uk-planner";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -118,6 +123,40 @@ function corridorMax(a, b, nm = CORRIDOR_NM) {
   return best;
 }
 
+function segmentCrossesRect(ax, az, bx, bz, x0, z0, x1, z1) {
+  // Liang–Barsky clip of the segment against the rectangle.
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dz = bz - az;
+  for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dz, az - z0], [dz, z1 - az]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+    else { if (r < t0) return false; if (r < t1) t1 = r; }
+  }
+  return true;
+}
+function mefMax(a, b) {
+  // Highest Maximum Elevation Figure of the quadrangles the track crosses.
+  const cells = nav.mef || [];
+  if (!cells.length) return null;
+  const [ax, az] = world(a), [bx, bz] = world(b);
+  let best = null;
+  for (const m of cells) {
+    const [x0, z0, x1, z1] = m.bounds_m;
+    if (segmentCrossesRect(ax, az, bx, bz, x0, z0, x1, z1) && (best == null || m.ft > best)) best = m.ft;
+  }
+  return best;
+}
+function safetyAltitude(a, b) {
+  const terrainMax = corridorMax(a, b);
+  const mef = mefMax(a, b);
+  const byTerrain = terrainMax == null ? null : round100Up(terrainMax + OBSTACLE_ALLOWANCE_FT + CLEARANCE_FT);
+  const byMef = mef == null ? null : round100Up(mef + CLEARANCE_FT);
+  const safety = byTerrain == null && byMef == null ? null : Math.max(byTerrain ?? 0, byMef ?? 0);
+  const basis = safety == null ? "" : byMef != null && byMef >= (byTerrain ?? 0) ? "MEF" : "terrain";
+  return {terrainMax, mef, byTerrain, byMef, safety, basis};
+}
+
 /* ---------- features and search ---------- */
 
 function buildFeatures() {
@@ -204,6 +243,11 @@ function setupMap() {
       addWaypoint(findFeature(button.dataset.add));
       map.closePopup();
     });
+    const info = e.popup.getElement().querySelector("[data-info]");
+    if (info) info.addEventListener("click", () => {
+      openAerodrome(info.dataset.info);
+      map.closePopup();
+    });
   });
   map.on("click", e => {
     if (!$("click-add").checked) return;
@@ -224,7 +268,7 @@ function popup(f) {
     const rw = r.runways.map(w => `${esc(w.ends)} ${w.length_m}×${w.width_m} m ${esc(w.surface.toLowerCase())}`).join("<br>");
     const navs = nav.navaids.filter(n => n.aerodrome === r.ident).map(n => `${esc(n.type)} ${esc(n.freq)}${n.channel ? " " + esc(n.channel) : ""}`).join(", ");
     body = `<p>ELEV ${r.elev_ft} ft · ${esc(r.name.toUpperCase())} RADIO A/G ${esc(r.ag)}</p><p>${rw}</p>${navs ? `<p>${navs}</p>` : ""}<p>${r.fuel ? "AVGAS" : "No fuel"}${r.plates.length ? " · Instrument procedures" : ""}</p>`
-      + `<div class="row-buttons"><button class="button small" data-add="APT:${esc(r.ident)}">Add to route</button><a class="button small ghost" href="../aip/ad-2-${esc(r.ident.toLowerCase())}.html">AD 2</a></div>`;
+      + `<div class="row-buttons"><button class="button small" data-add="APT:${esc(r.ident)}">Add to route</button><button class="button small ghost" data-info="${esc(r.ident)}">Info &amp; charts</button></div>`;
     return `<div class="feature-pop"><h4>${esc(r.name.toUpperCase())} (${esc(r.ident)})</h4>${body}</div>`;
   }
   if (f.k === "VRP") {
@@ -313,14 +357,15 @@ function drawList() {
     const leg = i + 1 < route.length
       ? `<div class="leg">→ ${pad3(trackDeg(wp, route[i + 1]))}°G ${distanceNM(wp, route[i + 1]).toFixed(1)} NM <label>Alt <input type="number" step="100" min="0" data-alt="${i}" value="${legAlt(i)}"></label> ${legAlt(i) > nav.transition_altitude_ft ? `<b>${level(legAlt(i))}</b>` : ""}</div>`
       : "";
-    return `<li><div class="wp-name"><b>${esc(code)}</b><small>${esc(sub)}</small></div><div class="wp-actions"><button data-up="${i}" title="Move up">↑</button><button data-down="${i}" title="Move down">↓</button><button data-del="${i}" title="Remove">✕</button></div>${leg}</li>`;
+    return `<li><div class="wp-name"><b>${esc(code)}</b><small>${esc(sub)}</small></div><div class="wp-actions">${wp.k === "APT" ? `<button data-info="${esc(wp.id)}" title="Aerodrome info and charts">ⓘ</button>` : ""}<button data-up="${i}" title="Move up">↑</button><button data-down="${i}" title="Move down">↓</button><button data-del="${i}" title="Remove">✕</button></div>${leg}</li>`;
   }).join("");
 }
 
 function setupList() {
   $("waypoints").addEventListener("click", e => {
     const t = e.target;
-    if (t.dataset.del) removeAt(+t.dataset.del);
+    if (t.dataset.info) openAerodrome(t.dataset.info);
+    else if (t.dataset.del) removeAt(+t.dataset.del);
     else if (t.dataset.up && +t.dataset.up > 0) { const i = +t.dataset.up; [route[i - 1], route[i]] = [route[i], route[i - 1]]; refresh(); }
     else if (t.dataset.down && +t.dataset.down < route.length - 1) { const i = +t.dataset.down; [route[i + 1], route[i]] = [route[i], route[i + 1]]; refresh(); }
   });
@@ -374,9 +419,8 @@ function legs() {
     const gs = possible ? tas * Math.cos(wca) - ws * Math.cos(rel) : 0;
     const hdg = (trk + wca * 180 / Math.PI + 360) % 360;
     const hours = gs > 0 ? dist / gs : Infinity;
-    const terrainMax = corridorMax(a, b);
-    const safety = terrainMax == null ? null : round100Up(terrainMax + 1000);
-    out.push({i, a, b, dist, trk, hdg, gs, hours, fuel: hours * burn, alt: legAlt(i), terrainMax, safety, possible,
+    const sa = safetyAltitude(a, b);
+    out.push({i, a, b, dist, trk, hdg, gs, hours, fuel: hours * burn, alt: legAlt(i), ...sa, possible,
       freq: frequencyFor(b), vor: vorCheck(b), airspace: airspaceFor(a, b, legAlt(i))});
   }
   return out;
@@ -471,7 +515,7 @@ function fuelTable(f) {
 }
 function drawPlog(ls) {
   const f = fuelPlan(ls);
-  $("plog").innerHTML = plogTable(ls) + (ls.length ? fuelTable(f) + `<p class="hint">Safety alt: highest terrain within ${CORRIDOR_NM} NM of track + 1000 ft, rounded up to 100 ft, from the atlas terrain grid. Red altitudes are below it. Climb and descent are not timed separately.</p>` : "");
+  $("plog").innerHTML = plogTable(ls) + (ls.length ? fuelTable(f) + `<p class="hint">Safety alt (UK method): the higher of (a) the highest terrain within ${CORRIDOR_NM} NM of track + ${OBSTACLE_ALLOWANCE_FT} ft for unmarked obstacles + ${CLEARANCE_FT} ft, and (b) the highest Maximum Elevation Figure of the 1:250 000 quadrangles the track crosses + ${CLEARANCE_FT} ft (the MEF already includes the obstacle allowance). Rounded up to the next 100 ft. Red altitudes are below it; the Brief tab shows both figures for each leg. Climb and descent are not timed separately.</p>` : "");
   const dist = ls.reduce((s, l) => s + l.dist, 0), time = ls.reduce((s, l) => s + l.hours, 0);
   $("totals").innerHTML = ls.length ? `<div>Distance<b>${dist.toFixed(1)} NM</b></div><div>Time<b>${hhmm(time)}</b></div><div>Fuel req<b class="${f.extra < 0 ? "warn" : ""}">${f.required.toFixed(0)} L</b></div>` : "";
 }
@@ -487,14 +531,14 @@ function drawBrief(ls) {
       <div class="brief-item ${zone ? zone.type : ""}"><b>ELEV ${a.elev_ft} ft</b> · ${esc(a.name.toUpperCase())} RADIO A/G ${esc(a.ag)}<br>
       ${a.runways.map(r => `RWY ${esc(r.ends)} ${r.length_m} × ${r.width_m} m ${esc(r.surface.toLowerCase())}`).join("<br>")}<br>
       ${zone ? `${esc(zone.name)} ${esc(zone.lower)}–${esc(zone.upper)}, radius ${zone.radius_nm.toFixed(1)} NM` : "No ATZ (Class G)"}
-      ${msa ? "<br>" + msa : ""}${a.remarks.length ? "<br>" + a.remarks.map(esc).join(" ") : ""}<br><a href="../aip/ad-2-${esc(a.ident.toLowerCase())}.html">AIP AD 2.${esc(a.ident)}</a></div>`;
+      ${msa ? "<br>" + msa : ""}${a.remarks.length ? "<br>" + a.remarks.map(esc).join(" ") : ""}<br><a href="#" data-info="${esc(a.ident)}">Info &amp; charts</a> · <a href="../aip/ad-2-${esc(a.ident.toLowerCase())}.html">AIP AD 2.${esc(a.ident)}</a></div>`;
   };
   parts.push(end(route[0], "Departure"));
   if (ls.length) {
     parts.push("<h3>Airspace along the route</h3>");
     for (const l of ls) {
       const items = l.airspace.map(z => `<div class="brief-item ${esc(z.kind)}"><b>${esc(z.name)}</b> ${z.class ? "Class " + esc(z.class) : ""} ${esc(z.lower)}${z.upper ? "–" + esc(z.upper) : ""}${z.aerodrome ? ` · ${esc(nav.aerodromes.find(a => a.ident === z.aerodrome)?.name.toUpperCase() ?? "")} RADIO A/G ${esc(nav.aerodromes.find(a => a.ident === z.aerodrome)?.ag ?? "")}` : ""}</div>`).join("");
-      parts.push(`<p><b>${esc(label(l.a, l.i).code)} → ${esc(label(l.b, l.i + 1).code)}</b> at ${level(l.alt)} ft${l.safety && l.alt < l.safety ? ` <span class="warn">below safety alt ${l.safety}</span>` : ""}</p>${items || "<div class='brief-item'>Class G only</div>"}`);
+      parts.push(`<p><b>${esc(label(l.a, l.i).code)} → ${esc(label(l.b, l.i + 1).code)}</b> at ${level(l.alt)} ft${l.safety && l.alt < l.safety ? ` <span class="warn">below safety alt ${l.safety}</span>` : ""}<br><small class="hint">Safety alt ${l.safety ?? "—"} ft: terrain ${l.terrainMax ?? "—"} ft + ${OBSTACLE_ALLOWANCE_FT} + ${CLEARANCE_FT} = ${l.byTerrain ?? "—"}; MEF ${l.mef ?? "—"} + ${CLEARANCE_FT} = ${l.byMef ?? "—"}</small></p>${items || "<div class='brief-item'>Class G only</div>"}`);
     }
   }
   if (route.length > 1) parts.push(end(route.at(-1), "Destination"));
@@ -607,6 +651,173 @@ function printSheet(ls) {
     <p>Bleakrock FIR · bearings °G (variation 0°) · simulation use only · generated ${new Date().toLocaleDateString("en-GB")}</p>`;
 }
 
+/* ---------- aerodrome information and charts ---------- */
+
+let aeroIdent = null, aeroTab = "info";
+const aeroData = ident => nav.aerodromes.find(a => a.ident === ident);
+const chartsFor = ident => (nav.charts || {})[ident] || [];
+const kv = rows => `<table class="kv">${rows.filter(Boolean).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("")}</table>`;
+
+function chartGroup(title) {
+  const m = /AD 2-[A-Z0-9]+-(\d+)-/.exec(title);
+  const n = m ? +m[1] : 0;
+  return n === 2 ? "Aerodrome" : n === 6 ? "Departure (SID)" : n === 8 ? "Instrument approach" : "Other";
+}
+function chartName(c) {
+  const m = /^(AD 2-\S+)\s+(.*)$/.exec(c.title);
+  return m ? {name: m[2], ref: m[1]} : {name: c.title, ref: ""};
+}
+
+function openDirectory() {
+  aeroIdent = null;
+  $("aero-title").textContent = "Aerodromes";
+  $("aero-sub").textContent = `${nav.aerodromes.length} in the Bleakrock FIR`;
+  $("aero-actions").innerHTML = "";
+  document.querySelector(".aero-tabs").hidden = true;
+  const sorted = [...nav.aerodromes].sort((a, b) => a.name.localeCompare(b.name));
+  $("aero-body").innerHTML = `<ul class="chart-list dir-list">${sorted.map(a => `<li><button data-open="${esc(a.ident)}"><b>${esc(a.ident)}</b>${esc(a.name.toUpperCase())}<small>ELEV ${a.elev_ft} ft · ${a.runways.map(r => esc(r.ends)).join(", ")} · ${a.fuel ? "AVGAS" : "no fuel"}${chartsFor(a.ident).length ? ` · ${chartsFor(a.ident).length} charts` : a.plates.length ? " · IFR" : ""}</small></button></li>`).join("")}</ul>`;
+  $("aero").hidden = false;
+}
+
+function openAerodrome(ident, tab) {
+  const a = aeroData(ident);
+  if (!a) return;
+  aeroIdent = ident;
+  if (tab) aeroTab = tab;
+  $("aero-title").textContent = `${a.name.toUpperCase()} (${a.ident})`;
+  $("aero-sub").textContent = ` ELEV ${a.elev_ft} ft · ${gridRef(a)}`;
+  $("aero-actions").innerHTML = `<button class="button small" data-aero-add>Add to route</button><button class="button small ghost" data-aero-centre>Centre map</button><a class="button small ghost" href="../aip/ad-2-${esc(a.ident.toLowerCase())}.html" target="_blank" rel="noopener">AIP AD 2</a><button class="button small ghost" data-aero-dir>All aerodromes</button>`;
+  document.querySelector(".aero-tabs").hidden = false;
+  document.querySelectorAll(".aero-tabs button").forEach(b => b.classList.toggle("on", b.dataset.aero === aeroTab));
+  $("aero-body").innerHTML = aeroPane(a, aeroTab);
+  $("aero").hidden = false;
+}
+
+function aeroPane(a, tab) {
+  const navs = nav.navaids.filter(n => n.aerodrome === a.ident);
+  const zones = nav.airspace.filter(z => z.aerodrome === a.ident);
+  const vrps = nav.vrps.filter(v => v.kind !== "Airport" && v.airports.some(x => x.ident === a.ident));
+  const ifr = a.plates.length > 0;
+  if (tab === "info") {
+    const prev = route.length && !(route.at(-1).k === "APT" && route.at(-1).id === a.ident) ? route.at(-1) : null;
+    return kv([
+      ["Elevation", `${a.elev_ft} ft AMSL`],
+      ["ARP (grid)", esc(gridRef(a))],
+      ["Traffic", ifr ? "VFR / IFR" : "VFR"],
+      ["A/G radio", `<span class="freq">${esc(a.ag)}</span> ${esc(a.name.toUpperCase())} RADIO`],
+      ["Fuel", a.fuel ? "AVGAS" : "NIL"],
+      ["Landing fee", a.fee != null ? esc(a.fee) : "—"],
+      ["Lighting", a.lighting ? "Runway edge lights" : "NIL (day only)"],
+      prev && ["From last route point", `${pad3(trackDeg(prev, a))}°G ${distanceNM(prev, a).toFixed(1)} NM`],
+    ]) + "<h4>Airspace</h4>" + (zones.length
+      ? zones.map(z => `<div class="brief-item ${esc(z.type)}"><b>${esc(z.name)}</b> Class ${esc(z.class)} ${esc(z.lower)}–${esc(z.upper)}, radius ${z.radius_nm.toFixed(1)} NM</div>`).join("")
+      : "<p>Class G. No ATZ.</p>")
+      + "<h4>Minimum sector altitudes</h4>" + (a.msas.length
+      ? a.msas.map(m => `<p>${esc(m.facility)} ${m.radius_nm} NM: ${m.sectors.map(x => `${pad3(x.start_deg)}–${pad3(x.end_deg)} <b>${x.altitude_ft}</b>`).join(", ")}</p>`).join("")
+      : "<p>NIL</p>");
+  }
+  if (tab === "runways") {
+    const rows = a.runways.flatMap(r => r.ends.split("/").map((end, i) => `<tr><td><b>${esc(end)}</b></td><td>${pad3((Math.round(r.course) + 180 * i) % 360)}°G</td><td>${r.length_m} × ${r.width_m}</td><td>${esc(r.surface === "Paved" ? "Hard" : r.surface)}</td><td>${r.length_m}</td></tr>`)).join("");
+    return `<table><thead><tr><th>RWY</th><th>QDM</th><th>Size (m)</th><th>Surface</th><th>TORA/LDA</th></tr></thead><tbody>${rows}</tbody></table>`
+      + `<p class="hint">Declared distances are the full runway length. Bearings are grid (variation 0°).</p>`;
+  }
+  if (tab === "radio") {
+    const rows = [[`${a.name.toUpperCase()} RADIO`, "A/G", a.ag]]
+      .concat(navs.map(n => [`${n.name.toUpperCase()} ${n.ident}`, n.type, `${n.freq} ${n.type === "NDB" ? "kHz" : "MHz"}${n.channel ? " CH " + n.channel : ""}`]));
+    return `<table><thead><tr><th>Callsign / station</th><th>Service</th><th>Frequency</th></tr></thead><tbody>${rows.map(([c, s, f]) => `<tr><td>${esc(c)}</td><td>${esc(s)}</td><td class="freq">${esc(f)}</td></tr>`).join("")}</tbody></table>`;
+  }
+  if (tab === "charts") {
+    const charts = chartsFor(a.ident);
+    let html = "";
+    if (charts.length) {
+      const groups = {};
+      charts.forEach((c, i) => (groups[chartGroup(c.title)] ??= []).push([c, i]));
+      for (const [g, list] of Object.entries(groups)) {
+        html += `<h4>${esc(g)}</h4><ul class="chart-list">${list.map(([c, i]) => {
+          const {name, ref} = chartName(c);
+          return `<li><button data-chart="${i}">${esc(name)}<small>${esc(ref)}${c.images.length > 1 ? ` · ${c.images.length} pages` : ""}</small></button><a class="button small ghost" href="../aip/charts/${esc(c.file)}" target="_blank" rel="noopener">PDF</a></li>`;
+        }).join("")}</ul>`;
+      }
+    } else {
+      html = `<p class="empty">${ifr ? "Instrument and aerodrome charts appear here when the site is published from a release that includes the terminal book." : "No aerodrome or procedure charts are published for this aerodrome."}</p>`;
+    }
+    return html + `<h4>En-route</h4><ul class="chart-list"><li><button data-layer-switch="vfr">ICAO 1:250 000 (VFR)<small>Show on the map</small></button><a class="button small ghost" href="../aip/charts/Bleakrock-VFR-Sectional.pdf" target="_blank" rel="noopener">PDF</a></li><li><button data-layer-switch="ifr">ENR 6 Lower ATS routes<small>Show on the map</small></button><a class="button small ghost" href="../aip/charts/Bleakrock-IFR-Enroute.pdf" target="_blank" rel="noopener">PDF</a></li></ul>`;
+  }
+  // notes
+  return "<h4>Local regulations and remarks</h4>" + (a.remarks.length ? `<ul>${a.remarks.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : "<p>NIL</p>")
+    + "<h4>Visual reference points</h4>" + (vrps.length
+      ? `<table><tbody>${vrps.map(v => { const x = v.airports.find(q => q.ident === a.ident); return `<tr><td><b>VRP ${esc(v.name.toUpperCase())}</b></td><td>${pad3(x.bearing)}°G ${x.nm.toFixed(1)} NM</td><td><button class="button small ghost" data-add="VRP:${esc(v.ident)}">Add</button></td></tr>`; }).join("")}</tbody></table>`
+      : "<p>NIL</p>");
+}
+
+function setupAerodromes() {
+  $("aero-close").addEventListener("click", () => { $("aero").hidden = true; });
+  $("aero-dir").addEventListener("click", openDirectory);
+  document.querySelector(".aero-tabs").addEventListener("click", e => {
+    const b = e.target.closest("[data-aero]");
+    if (b && aeroIdent) openAerodrome(aeroIdent, b.dataset.aero);
+  });
+  $("aero").addEventListener("click", e => {
+    const t = e.target.closest("button, a");
+    if (!t) return;
+    const a = aeroIdent && aeroData(aeroIdent);
+    if (t.dataset.open) openAerodrome(t.dataset.open);
+    else if (t.hasAttribute("data-aero-dir")) openDirectory();
+    else if (t.hasAttribute("data-aero-add") && a) { addWaypoint(findFeature("APT:" + a.ident)); toast(`${a.ident} added`); }
+    else if (t.hasAttribute("data-aero-centre") && a) map.setView(toLatLng(a.x, a.y), nav.layers.vfr.max_zoom - 1);
+    else if (t.dataset.chart != null && a) openViewer(a.ident, +t.dataset.chart);
+    else if (t.dataset.layerSwitch) document.querySelector(`.seg button[data-layer="${t.dataset.layerSwitch}"]`).click();
+    else if (t.dataset.add) { addWaypoint(findFeature(t.dataset.add)); toast("VRP added"); }
+  });
+  $("brief").addEventListener("click", e => {
+    const t = e.target.closest("[data-info]");
+    if (t) { e.preventDefault(); openAerodrome(t.dataset.info, "info"); }
+  });
+  setupViewer();
+}
+
+let viewer = {ident: null, i: 0, zoom: 0};
+function openViewer(ident, i) {
+  const charts = chartsFor(ident);
+  if (!charts.length) return;
+  viewer = {ident, i: (i + charts.length) % charts.length, zoom: viewer.ident === ident ? viewer.zoom : 0};
+  const c = charts[viewer.i];
+  $("v-list").innerHTML = charts.map((x, n) => `<option value="${n}"${n === viewer.i ? " selected" : ""}>${esc(ident)} · ${esc(chartName(x).name)}</option>`).join("");
+  $("v-pdf").href = `../aip/charts/${c.file}`;
+  $("v-page").innerHTML = c.images.map((src, n) => `<img src="../aip/charts/${esc(src)}" alt="${esc(c.title)} page ${n + 1}">`).join("");
+  $("v-page").scrollTop = 0;
+  $("viewer").hidden = false;
+  sizeViewer();
+}
+function sizeViewer() {
+  const page = $("v-page");
+  // Zoom 0 fits the whole page in the window; each step is 25 % larger.
+  const fit = Math.min(page.clientWidth - 24, (page.clientHeight - 24) * 396 / 612);
+  const width = Math.round(Math.max(200, fit) * 1.25 ** viewer.zoom);
+  page.querySelectorAll("img").forEach(img => { img.style.width = width + "px"; });
+}
+function setupViewer() {
+  const close = () => { $("viewer").hidden = true; };
+  const zoom = d => { viewer.zoom = d === 0 ? 0 : Math.max(-2, Math.min(8, viewer.zoom + d)); sizeViewer(); };
+  $("v-close").addEventListener("click", close);
+  $("v-prev").addEventListener("click", () => openViewer(viewer.ident, viewer.i - 1));
+  $("v-next").addEventListener("click", () => openViewer(viewer.ident, viewer.i + 1));
+  $("v-list").addEventListener("change", e => openViewer(viewer.ident, +e.target.value));
+  $("v-in").addEventListener("click", () => zoom(1));
+  $("v-out").addEventListener("click", () => zoom(-1));
+  $("v-fit").addEventListener("click", () => zoom(0));
+  window.addEventListener("resize", () => { if (!$("viewer").hidden) sizeViewer(); });
+  document.addEventListener("keydown", e => {
+    if ($("viewer").hidden || e.target.tagName === "SELECT") return;
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowLeft") openViewer(viewer.ident, viewer.i - 1);
+    else if (e.key === "ArrowRight") openViewer(viewer.ident, viewer.i + 1);
+    else if (e.key === "+" || e.key === "=") zoom(1);
+    else if (e.key === "-") zoom(-1);
+    else if (e.key === "0") zoom(0);
+  });
+}
+
 /* ---------- state ---------- */
 
 function encodeRoute() {
@@ -670,8 +881,8 @@ function refresh() {
 }
 
 function setupTabs() {
-  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
-    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".panel .tabs button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".panel .tabs button").forEach(x => x.classList.toggle("on", x === b));
     document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.dataset.pane === b.dataset.tab));
     document.body.dataset.tab = b.dataset.tab;
     map.invalidateSize();
@@ -689,6 +900,7 @@ async function start() {
   setupSearch();
   setupList();
   setupTabs();
+  setupAerodromes();
   drawSaved();
   applyHash();
   window.addEventListener("hashchange", () => { applyHash(); fitRoute(); });

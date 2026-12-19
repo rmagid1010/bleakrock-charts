@@ -236,9 +236,9 @@ class Site:
         if self.meta.get("terminal"):
             charts.append(
                 (
-                    "AD 2 Aerodrome and instrument procedure charts",
+                    "AD 2 Aerodrome and instrument procedure charts (complete book)",
                     "Bleakrock-Terminal-Charts.pdf",
-                    "Aerodrome charts, SIDs and instrument approach charts.",
+                    "Every aerodrome in one file. Each chart is also published on its own in its aerodrome's AD 2.24.",
                 )
             )
         rows = [
@@ -630,7 +630,9 @@ class Site:
         chart_rows = [
             (
                 e(c["title"]),
-                f'<a class="button small" href="charts/Bleakrock-Terminal-Charts.pdf#page={c["page"]}">Page {c["page"]}</a>',
+                f'<a class="button small" href="charts/{e(c["file"])}">PDF</a>'
+                if c.get("file")
+                else f'<a class="button small" href="charts/Bleakrock-Terminal-Charts.pdf#page={c["page"]}">Page {c["page"]}</a>',
             )
             for c in charts
         ]

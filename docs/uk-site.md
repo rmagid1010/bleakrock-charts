@@ -57,9 +57,13 @@ The planner is plain JavaScript (`uk-site/plan/plan.js`) on [Leaflet](https://le
 
 - **Track and distance**: grid bearings from the game's X/Z coordinates (variation 0°).
 - **Heading and groundspeed**: the wind triangle, with one wind for the whole route.
-- **Safety altitude**: the highest atlas terrain within 5 NM of the leg, plus 1000 ft, rounded up to 100 ft.
+- **Safety altitude** (UK method): the higher of two figures, rounded up to 100 ft. The first is the highest atlas terrain within 5 NM of the leg, plus 300 ft for unmarked obstacles, plus 1000 ft. The second is the highest Maximum Elevation Figure (MEF) of the VFR chart quadrangles the leg crosses, plus 1000 ft. The MEF already includes the 300 ft allowance. The MEFs are the ones printed on the site's VFR chart, which the enroute generator writes to `Bleakrock-airspace.json` as `mef`. The Brief tab shows both figures for each leg.
 - **Airspace**: the CTRs, CTAs and ATZs (circles), and the airways within their half-width of the leg.
 - **Profile**: terrain under the track, a climb at the set rate, and a descent at 500 ft/min into a destination aerodrome.
+
+**Aerodrome information.** As in a desktop planner, open an aerodrome from its map pop-up (*Info & charts*), from the ⓘ beside a route waypoint, from the brief, or from **Aerodromes** in the top bar. The panel has Info, Runways, Radio, Charts and Notes tabs. On the Charts tab, each AD 2 chart opens in a viewer with zoom and previous and next controls, or as its own PDF.
+
+**Per-chart PDFs.** When the site is built with a terminal book, `tools/uk_site.py` splits it at its bookmarks into one PDF per chart in `aip/charts/ad2/<ident>/`, plus a JPEG of each page for the viewer. A chart with continuation sheets keeps all of its pages. AD 2.24 on each aerodrome page links to these files. The complete book is still published under GEN.
 
 Routes, settings and saved routes are kept in the browser's local storage. A shared link encodes the waypoints and per-leg altitudes in the URL fragment. `#add=APT:BS` (used by the AIP's *Add to flight plan* buttons) appends a waypoint to the route in progress.
 

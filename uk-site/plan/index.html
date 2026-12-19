@@ -18,6 +18,7 @@
     <ul id="suggest" role="listbox" hidden></ul>
   </div>
   <nav>
+    <button class="navlink" id="aero-dir" type="button">Aerodromes</button>
     <a href="../aip/">AIP</a>
   </nav>
 </header>
@@ -33,6 +34,21 @@
       <label class="toggle"><input type="checkbox" id="click-add" checked> <span class="long">Click chart to add point</span><span class="short">Tap to add</span></label>
     </div>
     <div id="preview-banner" class="banner" hidden>PREVIEW charts rendered from atlas data · for simulation only</div>
+    <aside id="aero" class="aero" hidden aria-label="Aerodrome information">
+      <div class="aero-head">
+        <div><b id="aero-title"></b><small id="aero-sub"></small></div>
+        <button class="close" id="aero-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="aero-actions" class="row-buttons"></div>
+      <div class="tabs aero-tabs" role="tablist">
+        <button role="tab" data-aero="info" class="on">Info</button>
+        <button role="tab" data-aero="runways">Runways</button>
+        <button role="tab" data-aero="radio">Radio</button>
+        <button role="tab" data-aero="charts">Charts</button>
+        <button role="tab" data-aero="notes">Notes</button>
+      </div>
+      <div id="aero-body" class="aero-body"></div>
+    </aside>
   </div>
 
   <aside class="panel">
@@ -103,6 +119,21 @@
 <div class="profile no-print">
   <div class="profile-head"><b>Vertical profile</b> <span id="profile-note"></span></div>
   <canvas id="profile" height="150"></canvas>
+</div>
+
+<div id="viewer" class="viewer" hidden role="dialog" aria-label="Chart viewer">
+  <div class="viewer-bar">
+    <button type="button" id="v-prev" title="Previous chart (←)">‹</button>
+    <select id="v-list" aria-label="Chart"></select>
+    <button type="button" id="v-next" title="Next chart (→)">›</button>
+    <span class="spacer"></span>
+    <button type="button" id="v-out" title="Zoom out (−)">−</button>
+    <button type="button" id="v-fit" title="Fit to window (0)">Fit</button>
+    <button type="button" id="v-in" title="Zoom in (+)">+</button>
+    <a id="v-pdf" class="button small" target="_blank" rel="noopener">PDF</a>
+    <button type="button" id="v-close" title="Close (Esc)">✕</button>
+  </div>
+  <div class="viewer-page" id="v-page"></div>
 </div>
 
 <div id="print-sheet" class="print-only"></div>

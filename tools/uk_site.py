@@ -235,21 +235,75 @@ def navdata(features, airspace, sites):
         "crossing_limits": features.get("crossing_limits", []),
         "unavailable_turns": features.get("unavailable_turns", []),
         "ama": features.get("oroca", []),
+        # Maximum Elevation Figures of the VFR chart, world metres.
+        "mef": airspace.get("mef", []),
     }
 
 
 def terminal_index(path):
-    """Map each aerodrome bookmark of a terminal book to its charts and pages."""
+    """Map each aerodrome bookmark of a terminal book to its charts and pages.
+
+    A chart runs from its bookmark to the page before the next bookmark, so
+    a chart with continuation sheets keeps them all.
+    """
     import pymupdf
 
     index, current = {}, None
     with pymupdf.open(path) as document:
-        for level, title, page in document.get_toc():
-            if level == 1 and title != "Aerodrome index":
-                current = title.split("  ")[-1].strip()
-                index[current] = []
-            elif level == 2 and current:
-                index[current].append({"title": title, "page": page})
+        toc = document.get_toc()
+        last = document.page_count
+    for n, (level, title, page) in enumerate(toc):
+        if level == 1 and title != "Aerodrome index":
+            current = title.split("  ")[-1].strip()
+            index[current] = []
+        elif level == 2 and current:
+            following = [p for _, _, p in toc[n + 1 :] if p > page]
+            chart = {
+                "title": title,
+                "page": page,
+                "last": min(following, default=last + 1) - 1,
+            }
+            index[current].append(chart)
+    return index
+
+
+def chart_slug(title):
+    """``AD 2-BS-8-1 VOR/DME-A`` -> ``ad-2-bs-8-1-vor-dme-a``."""
+    import re
+
+    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+
+
+def split_terminal(path, index, target, dpi=130):
+    """Write each terminal chart as its own PDF, with a JPEG of every page.
+
+    Adds ``file`` (relative to ``target``'s parent) and ``images`` to each
+    chart of ``index``.
+    """
+    import pymupdf
+
+    target = Path(target)
+    with pymupdf.open(path) as book:
+        for ident, charts in index.items():
+            folder = target / ident.lower()
+            folder.mkdir(parents=True, exist_ok=True)
+            for chart in charts:
+                slug = chart_slug(chart["title"])
+                single = pymupdf.open()
+                single.insert_pdf(
+                    book, from_page=chart["page"] - 1, to_page=chart["last"] - 1
+                )
+                single.set_metadata(
+                    dict(book.metadata or {}, title=f"{ident} {chart['title']}")
+                )
+                single.save(folder / f"{slug}.pdf", garbage=3, deflate=True)
+                single.close()
+                chart["file"] = f"{target.name}/{ident.lower()}/{slug}.pdf"
+                chart["images"] = []
+                for n in range(chart["page"] - 1, chart["last"]):
+                    name = f"{slug}-{n - chart['page'] + 2}.jpg"
+                    book[n].get_pixmap(dpi=dpi).save(folder / name, jpg_quality=82)
+                    chart["images"].append(f"{target.name}/{ident.lower()}/{name}")
     return index
 
 
@@ -319,12 +373,12 @@ def build(
         )
         shutil.copy2(register, pdfs / REGISTER)
         book = None
+        if not terminal and charts and (source / TERMINAL).exists():
+            terminal = source / TERMINAL
         if terminal:
             shutil.copy2(terminal, pdfs / TERMINAL)
-            book = terminal_index(terminal)
-        elif (source / TERMINAL).exists() and charts:
-            shutil.copy2(source / TERMINAL, pdfs / TERMINAL)
-            book = terminal_index(source / TERMINAL)
+            book = split_terminal(terminal, terminal_index(terminal), pdfs / "ad2")
+        data["charts"] = book or {}
 
         layers = {}
         for layer, name in (("vfr", VFR), ("ifr", IFR)):

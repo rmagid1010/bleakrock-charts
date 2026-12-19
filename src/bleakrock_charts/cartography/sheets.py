@@ -1276,6 +1276,13 @@ def render_chart(
             maxima=maxima,
             basemap=basemap,
         )
+        if published is not None:
+            # The flight planner derives VFR safety altitudes from these.
+            published["mef"] = [
+                {"bounds_m": [round(v, 2) for v in f["cell"]], "ft": f["mef_ft"]}
+                for f in mefs
+                if f["reliable"] and f["mef_ft"]
+            ]
         draw_maximum_elevation_figures(c, mp, mefs, labels)
         draw_contour_values(c, mp, elev, data["terrain"], labels)
         c.restoreState()
