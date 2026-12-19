@@ -13,6 +13,18 @@ from shapely.geometry import LineString, Point, Polygon, box
 
 from bleakrock_charts.terminal.plates.type import BOLD, REGULAR, feet
 
+# UK AIP aerodrome-chart surfaces. The greys carry a faint warm cast so the plate
+# canvas, which turns pure greys into navy tints, leaves them grey.
+STRIP_GREEN = "#d3e8c6"
+STRIP_EDGE = "#9cc38a"
+GRASS_RUNWAY = "#9fc98a"
+RUNWAY_GREY = "#5d5a57"
+APRON_GREY = "#d0cdca"
+PAVING_EDGE = "#7e7b77"
+# The ICAO graded strip either side of the runway centreline and beyond each end.
+STRIP_SIDE_M = 75
+STRIP_END_M = 60
+
 
 def _path(c, xy, shell, holes=()):
     p = c.beginPath()
@@ -578,14 +590,37 @@ def draw_ground(c, rect, airport, ground):
         return (x + w / 2 + (wx - cx) * scale, y + h / 2 + 5 + (wz - cz) * scale)
 
     _edge_grid(c, rect, xy, (cx, cz), scale)
+    # UK AIP aerodrome charts show each runway strip as pale green grass.
+    for r in runways:
+        e1, e2 = r["ends"]
+        ax, ay = xy(e1["x"], e1["z"])
+        bx, by = xy(e2["x"], e2["z"])
+        d = math.hypot(bx - ax, by - ay)
+        if d < 0.01:
+            continue
+        ux, uy = (bx - ax) / d, (by - ay) / d
+        half = max(2.0, (r["width_m"] / 2 + STRIP_SIDE_M) * scale)
+        beyond = STRIP_END_M * scale
+        sx, sy = -uy * half, ux * half
+        strip = c.beginPath()
+        strip.moveTo(ax - ux * beyond + sx, ay - uy * beyond + sy)
+        strip.lineTo(bx + ux * beyond + sx, by + uy * beyond + sy)
+        strip.lineTo(bx + ux * beyond - sx, by + uy * beyond - sy)
+        strip.lineTo(ax - ux * beyond - sx, ay - uy * beyond - sy)
+        strip.close()
+        c.setFillColor(STRIP_GREEN)
+        c.setStrokeColor(STRIP_EDGE)
+        c.setLineWidth(0.3)
+        c.drawPath(strip, fill=1, stroke=1)
     for s in surfaces:
-        c.setFillGray(0.82)
-        c.setStrokeGray(0.45)
+        c.setFillColor(APRON_GREY)
+        c.setStrokeColor(PAVING_EDGE)
         c.setLineWidth(0.38)
         c.drawPath(_path(c, xy, s["polygon"], s["holes"]), fill=1, stroke=1, fillMode=0)
     for s in nearby:
-        c.setFillGray(0.19 if s["kind"] == "hangar" else 0.39)
-        c.setStrokeGray(0.20)
+        # Buildings are solid navy, hangars a shade darker than other structures.
+        c.setFillGray(0.0 if s["kind"] == "hangar" else 0.25)
+        c.setStrokeGray(0.0)
         c.setLineWidth(0.35)
         c.drawPath(_path(c, xy, s["polygon"]), fill=1, stroke=1)
     for obj in field.get("structures", []):
@@ -621,7 +656,7 @@ def draw_ground(c, rect, airport, ground):
         p.lineTo(bx - crossx, by - crossy)
         p.lineTo(ax - crossx, ay - crossy)
         p.close()
-        c.setFillGray(0.14 if r["surface"] == "Paved" else 0.48)
+        c.setFillColor(RUNWAY_GREY if r["surface"] == "Paved" else GRASS_RUNWAY)
         c.drawPath(p, fill=1, stroke=0)
         if half > 1.05 and d > 40:
             c.saveState()

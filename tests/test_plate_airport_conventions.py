@@ -208,8 +208,8 @@ def test_heading_carries_edition_position_and_airport_name(tmp_path):
     assert "REV 1.4.0" in text and "WEF 15 DEC 26" in text
     assert EDITION.line() in text  # footer: the line tools/edition.py reads
     assert "AD ELEV 984 FT" in text and "S6.79 E12.35" in text
-    assert "AD 2.TF-2-1" in text and "AERODROME CHART - ICAO" in text
-    assert text.count("TESTFIELD (TF)\n") == 1  # aerodrome name once
+    assert "AD 2-TF-2-1" in text and "AERODROME CHART - ICAO" in text
+    assert text.count("TESTFIELD\n") == 1  # aerodrome name once
     assert "AIRPORT BRIEFING" not in text and "\nAIRPORT\n" not in text
 
 
@@ -373,7 +373,7 @@ def test_index_uses_embedded_plate_faces_and_full_edition_line(synthetic_book):
 
 def test_bookmarks_name_the_aerodrome_chart_by_its_aip_reference(synthetic_book):
     titles = [t for _, t, _ in synthetic_book.get_toc()]
-    assert "AD 2.TF-2-1 Aerodrome chart" in titles
+    assert "AD 2-TF-2-1 Aerodrome chart" in titles
 
 
 def _ink_margin(page):

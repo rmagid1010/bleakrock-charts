@@ -340,7 +340,7 @@ def test_approach_and_departure_pages_render(tmp_path):
     c.showPage()
     c.save()
     approach_text, departure_text = page_text(path)
-    for expected in ("VOR/DME RWY 09", "114.50", "122.800", "OCA(H)"):
+    for expected in ("VOR/DME RWY 09", "114.50", "122.800", "OCA (OCH)"):
         assert expected in approach_text
     assert "MDA" not in approach_text
     for expected in ("MORTON 1 DEPARTURE", "(RWY 27)", "TAKE-OFF MINIMUMS", "114.50"):
@@ -373,16 +373,16 @@ def test_book_bookmarks_index_links_and_page_sequence(book):
         assert toc[1] == [1, "Testfield  TF", 2]
         assert [title for _, title, _ in toc[2:]] == [
             *diagrams,
-            "AD 2.TF-6-1 MORTON 1A",
-            "AD 2.TF-8-1 VOR/DME RWY 09",
+            "AD 2-TF-6-1 MORTON 1A",
+            "AD 2-TF-8-1 VOR/DME RWY 09",
         ]
-        assert diagrams == ["AD 2.TF-2-1 Aerodrome chart"]
+        assert diagrams == ["AD 2-TF-2-1 Aerodrome chart"]
         # Each bookmark lands on the page that carries its own AIP reference.
         for level, title, page in toc[2:]:
             assert level == 2
-            index = title.split()[0]
+            index = " ".join(title.split()[:2])
             assert index in document[page - 1].get_text()
-            assert f"\n{page}\n" in document[page - 1].get_text() + "\n"
+            assert f"\nPAGE {page}\n" in document[page - 1].get_text()
         assert len(document) == toc[-1][2]
         index_page = document[0]
         text = index_page.get_text()

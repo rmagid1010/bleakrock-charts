@@ -13,7 +13,6 @@ from bleakrock_charts.terminal.plates.msa_symbols import draw_briefing_msa
 from bleakrock_charts.terminal.plates.type import (
     BOLD,
     BOTTOM,
-    ITALIC,
     REGULAR,
     TOP,
     L,
@@ -222,115 +221,117 @@ def fix_column(p, faf, elev):
     return keys, altitude, height
 
 
-def brief(c, a, g, p, msa):
+def com_rows(a, p):
+    """UK IAC communications table: unit type, frequency, call sign."""
     fac = p["facility"]
-    elev = reference_elevation(p, landing_end(g, p))
-    faf = next((f for f in p["fixes"] if f["role"] == "FAF"), None)
-    comms = []
+    rows = []
     if a.get("unicom_mhz"):
-        comms.append((f"{a['name'].upper()} RADIO  A/G", com(a["unicom_mhz"])))
-    top = TOP
-    if comms:
-        bottom = top - 19
-        for i, (label, freq) in enumerate(comms):
-            x = LEFT + WIDTH * i / len(comms)
-            w = WIDTH / len(comms)
-            rule(c, x, bottom, x, top)
-            ink(c, x + w / 2, top - 7, label, 6.1, REGULAR, "center")
-            ink(c, x + w / 2, bottom + 2.5, freq, 9.4, BOLD, "center")
-        rule(c, RIGHT, bottom, RIGHT, top)
-        rule(c, LEFT, bottom, RIGHT, bottom)
-        top = bottom
-    multi_msa = isinstance(msa, dict) and len(msa.get("sectors", ())) > 1
-    end = RIGHT - (69 if multi_msa else 56)
-    y = top - 26
-    # The primary aid's type, identifier and frequency are read vertically.
-    rule(c, LEFT, y, LEFT, top)
-    radio_x = LEFT + 26.5
-    ink(c, radio_x, top - 7.1, fac["family"], 6.7, REGULAR, "center")
-    ink(c, radio_x, top - 14.9, fac["ident"], 7.7, BOLD, "center")
-    ink(
-        c,
-        radio_x,
-        y + 1.5,
-        radio_frequency(fac["frequency"], fac["family"]),
-        10.5,
-        BOLD,
-        "center",
-    )
-    keys, fix_alt, fix_height = fix_column(p, faf, elev)
-    columns = [
-        (50, ["Final Apch Track"], course(p["course_deg"]), None),
-        (81, keys, feet(fix_alt) if fix_alt is not None else "No FAF", fix_height),
-        (70, ["OCA(H)"], "See OCA table", None),
+        rows.append(("A/G", com(a["unicom_mhz"]), f"{a['name'].upper()} RADIO"))
+    rows.append(
         (
-            end - LEFT - 254,
-            ["AD ELEV" if p["circling"] else "THR ELEV"],
-            feet(elev) if elev is not None else "N/E",
-            None,
-        ),
-    ]
-    x = LEFT + 53
-    for w, key, value, height in columns:
-        rule(c, x, y, x, top)
-        if len(key) == 1:
-            ink(c, x + w / 2, top - 9, key[0], 6.9, REGULAR, "center")
-        else:
-            for i, line in enumerate(key):
-                ink(c, x + w / 2, top - 6.9 - 6.6 * i, line, 6.2, REGULAR, "center")
-        if height is not None:
-            centered_spans(
-                c,
-                x + w / 2,
-                y + (2.6 if len(key) > 1 else 4),
-                [
-                    (value, BOLD, 10.9 if len(key) == 1 else 9.6),
-                    (f" ({feet(height)})", ITALIC, 7.8 if len(key) == 1 else 7.0),
-                ],
-                w - 4,
-            )
-        else:
-            size = min(10.6, (w - 4) / stringWidth(value, BOLD, 1))
-            font = ITALIC if value == "See OCA table" else BOLD
-            ink(
-                c,
-                x + w / 2,
-                y + 4,
-                value,
-                min(size, 7.8) if font == ITALIC else size,
-                font,
-                "center",
-            )
-        x += w
-    rule(c, LEFT, y, end, y)
-    y = mixed(
-        c,
-        LEFT + 4,
-        y - 9.4,
-        [("MISSED APPROACH:", BOLD), (chart_missed(p), REGULAR)],
-        end - LEFT - 8,
+            fac["family"],
+            radio_frequency(fac["frequency"], fac["family"]),
+            fac["ident"],
+        )
     )
-    # Jeppesen legend p. 77 items 7-9: altimeter setting and transition
-    # altitude on one ruled line, then the numbered procedure notes.
-    y -= 3.4
-    rule(c, LEFT, y, end, y)
-    ink(c, LEFT + 4, y - 7.9, "ALTIMETER SETTING QNH", 7, REGULAR)
-    ink(c, end - 4, y - 7.9, TRANS_ALT, 7, REGULAR, "right")
-    y -= 10.4
-    rule(c, LEFT, y, end, y, 0.4)
-    y = note(c, LEFT + 4, y - 8.2, numbered(procedure_notes(g, p)), end - LEFT - 8)
-    bottom = y - 3.5
-    rule(c, LEFT, bottom, LEFT, top)
-    rule(c, end, bottom, end, top)
-    rule(c, RIGHT, bottom, RIGHT, top)
-    rule(c, LEFT, bottom, RIGHT, bottom)
+    return rows
+
+
+def elevation_rows(a, g, p):
+    """UK IAC elevation table: AD and THR elevation, transition altitude."""
+    end = landing_end(g, p)
+    rows = [("AD ELEVATION", feet(a["elevation_m"] / 0.3048))]
+    thr = reference_elevation(p, end)
+    if thr is not None and not p["circling"]:
+        rows.append(("THR ELEVATION", feet(thr)))
+    rows.append(("TRANSITION ALTITUDE", TRANS_ALT.split()[-1]))
+    rows.append(("BEARINGS ARE GRID", ""))
+    return rows
+
+
+def _table(c, x0, x1, top, rows, widths, sizes, fonts, row_h):
+    """Ruled table rows of cells; widths are fractions of the table width."""
+    y = top
+    for row in rows:
+        x = x0
+        rule(c, x0, y - row_h, x1, y - row_h, 0.45)
+        for i, cell in enumerate(row):
+            w = (x1 - x0) * widths[i]
+            if i:
+                rule(c, x, y - row_h, x, y, 0.45)
+            if cell:
+                size = min(sizes[i], (w - 3) / max(1, stringWidth(cell, fonts[i], 1)))
+                ink(
+                    c, x + 2, y - row_h + (row_h - size * 0.7) / 2, cell, size, fonts[i]
+                )
+            x += w
+        y -= row_h
+    return y
+
+
+def brief(c, a, g, p, msa):
+    """UK AIP instrument approach chart header.
+
+    An MSA rose at the left, the communications table (A/G, then the
+    procedure's radio aid) in the middle and the aerodrome and threshold
+    elevations, transition altitude and bearing reference at the right; then
+    the missed approach and the procedure notes across the plate.
+    """
+    fac = p["facility"]
+    top = TOP
+    coms = com_rows(a, p)
+    elevations = elevation_rows(a, g, p)
+    row_h = 13.0
+    height = max(len(coms), len(elevations)) * row_h
+    bottom = top - height
+    msa_right = LEFT + 66
+    elev_left = RIGHT - 118
+    c.setLineWidth(0.65)
+    c.rect(LEFT, bottom, WIDTH, height, stroke=1, fill=0)
+    rule(c, msa_right, bottom, msa_right, top)
+    rule(c, elev_left, bottom, elev_left, top)
+    com_h = height / len(coms)
+    _table(
+        c,
+        msa_right,
+        elev_left,
+        top,
+        coms,
+        (0.24, 0.3, 0.46),
+        (7.2, 8.6, 7.2),
+        (BOLD, BOLD, REGULAR),
+        com_h,
+    )
+    el_h = height / len(elevations)
+    y = top
+    for label, value in elevations:
+        rule(c, elev_left, y - el_h, RIGHT, y - el_h, 0.45)
+        base = y - el_h + (el_h - 6.6 * 0.7) / 2
+        ink(c, elev_left + 2.5, base, label, 6.4, BOLD)
+        if value:
+            ink(c, RIGHT - 2.5, base, value, 8, BOLD, "right")
+        y -= el_h
     draw_briefing_msa(
         c,
-        (end, bottom, RIGHT - end, top - bottom),
+        (LEFT, bottom, msa_right - LEFT, height),
         msa,
         f"{fac['ident']} {fac['family']}",
     )
-    return bottom
+    y = mixed(
+        c,
+        LEFT + 4,
+        bottom - 9.4,
+        [("MISSED APPROACH:", BOLD), (chart_missed(p), REGULAR)],
+        WIDTH - 8,
+    )
+    y -= 3.4
+    rule(c, LEFT, y, RIGHT, y, 0.4)
+    y = note(c, LEFT + 4, y - 8.2, numbered(procedure_notes(g, p)), WIDTH - 8)
+    end = y - 3.5
+    rule(c, LEFT, end, LEFT, bottom)
+    rule(c, RIGHT, end, RIGHT, bottom)
+    rule(c, LEFT, end, RIGHT, end)
+    return end
 
 
 def arrow(c, x, y, dx, dy, size=4.1):
@@ -771,82 +772,78 @@ def minima_categories(p):
 
 
 def minimums(c, p, end=None):
+    """UK AIP minima table: aircraft categories across, OCA (OCH) below.
+
+    A straight-in procedure prints OCA (OCH); a circling procedure prints
+    VM(C)OCA (OCH) with the maximum circling IAS of each category. Categories
+    the procedure does not serve read NA. Visibility is the design minimum.
+    """
     m = p["minima"]
     circle = p["circling"]
-    x1, x2 = LEFT + 33, LEFT + 75
     bottom = MINIMA_BOTTOM
-    edges = [MINIMA_TOP]
-    for h in MINIMA_ROWS:
-        edges.append(edges[-1] - h)
-    top, mid, head = edges[:3]
+    top = MINIMA_TOP
+    title_h, head_h = 10, 11
+    oca_h = (top - bottom - title_h - head_h) * 0.55
     c.setLineWidth(0.65)
     c.rect(LEFT, bottom, WIDTH, top - bottom)
-    title = "CIRCLING  OCA (OCH)" if circle else f"{p['title']}  OCA (OCH)"
+    title = f"{p['title']}  –  {'VM(C)OCA' if circle else 'OCA'} (OCH)"
     ink(c, (LEFT + RIGHT) / 2, top - 7.6, title, 8.1, BOLD, "center")
-    if circle:
-        # The circling survey is expanded at MDA/TAS by terminal_approach.circle_min.
-        d = c.beginPath()
-        cx, cy = LEFT + 7.6, (top + mid) / 2
-        d.moveTo(cx, cy + 4.3)
-        d.lineTo(cx + 4.3, cy)
-        d.lineTo(cx, cy - 4.3)
-        d.lineTo(cx - 4.3, cy)
-        d.close()
-        c.setFillGray(0)
-        c.drawPath(d, stroke=0, fill=1)
-        ink(c, cx, cy - 1.9, "C", 5.4, BOLD, "center", "#ffffff")
-    rule(c, LEFT, mid, RIGHT, mid)
-    for x in (x1, x2) if circle else (x2,):
-        rule(c, x, bottom, x, mid)
-    cat_center = (LEFT + (x1 if circle else x2)) / 2
-    ink(c, cat_center, mid - 6.8, "CAT", 6.9, REGULAR, "center")
-    if circle:
-        ink(c, (x1 + x2) / 2, mid - 6.8, "Max IAS kt", 6.9, REGULAR, "center")
+    head = top - title_h
+    rule(c, LEFT, head, RIGHT, head)
+    oca_top = head - head_h
+    rule(c, LEFT, oca_top, RIGHT, oca_top)
+    vis_top = oca_top - oca_h
+    rule(c, LEFT, vis_top, RIGHT, vis_top)
+    label_w = 74
+    cell_w = (WIDTH - label_w) / 4
+    rule(c, LEFT + label_w, bottom, LEFT + label_w, head)
+    ink(c, LEFT + 3, oca_top + 3.6, "Aircraft Category", 7, BOLD)
     ink(
         c,
-        (x2 + RIGHT) / 2,
-        mid - 6.8,
-        "QNH  •  OCA (OCH) ft  –  minimum visibility",
-        7.0,
-        REGULAR,
-        "center",
+        LEFT + 3,
+        vis_top + oca_h / 2 - 2.6,
+        "VM(C)OCA (OCH)" if circle else "OCA (OCH)",
+        7.4,
+        BOLD,
     )
+    ink(c, LEFT + 3, bottom + (vis_top - bottom) / 2 - 2.4, "Visibility", 7, BOLD)
     elev = reference_elevation(p, end)
     height = f" ({feet(m['mda_ft'] - elev)})" if elev is not None else ""
-    readings = [
-        (feet(m["mda_ft"]), BOLD, 11.1),
-        (height, ITALIC, 8.1),
-        (" – ", REGULAR, 8.8),
-        (visibility(m["visibility_sm"]), BOLD, 11.1),
-    ]
-    rows = minima_categories(p)
-    row_edges = edges[2:]
-    unserved = []
-    for (cat, knots, served), upper, lower in zip(
-        rows, row_edges[:-1], row_edges[1:], strict=True
-    ):
-        rule(c, LEFT, upper, RIGHT if served or not unserved else x2, upper)
-        big = upper - lower > 10
-        base = lower + (3.0 if big else 1.9)
-        ink(c, cat_center, base, cat, 9.7 if big else 6.2, BOLD, "center")
-        if circle:
+    for i, (cat, knots, served) in enumerate(minima_categories(p)):
+        x = LEFT + label_w + i * cell_w
+        if i:
+            rule(c, x, bottom, x, head)
+        cx = x + cell_w / 2
+        label = f"{cat}  ({knots} KT)" if circle else cat
+        ink(c, cx, oca_top + 3.4, label, 8 if not circle else 7, BOLD, "center")
+        if served:
+            centered_spans(
+                c,
+                cx,
+                vis_top + oca_h / 2 - 3.2,
+                [(feet(m["mda_ft"]), BOLD, 9.6), (height, REGULAR, 7.6)],
+                cell_w - 4,
+            )
             ink(
                 c,
-                (x1 + x2) / 2,
-                base,
-                knots,
-                9.0 if big else 6.0,
+                cx,
+                bottom + (vis_top - bottom) / 2 - 2.8,
+                visibility(m["visibility_sm"]),
+                8.4,
+                BOLD,
+                "center",
+            )
+        else:
+            ink(c, cx, vis_top + oca_h / 2 - 2.6, "NA", 7.4, REGULAR, "center")
+            ink(
+                c,
+                cx,
+                bottom + (vis_top - bottom) / 2 - 2.4,
+                "NA",
+                7.4,
                 REGULAR,
                 "center",
             )
-        if served:
-            centered_spans(c, (x2 + RIGHT) / 2, base - 0.4, readings, RIGHT - x2 - 8)
-        else:
-            unserved.append((upper, lower))
-    if unserved:
-        # One NA spans the consecutive categories the procedure does not serve.
-        middle = (unserved[0][0] + unserved[-1][1]) / 2
-        ink(c, (x2 + RIGHT) / 2, middle - 2.7, "NA", 7.8, REGULAR, "center")
 
 
 def ground_speeds(p):

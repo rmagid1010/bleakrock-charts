@@ -445,15 +445,11 @@ def airport_pages(a, g, apps, deps, eligible=None, run_status=None):
 
 
 def _radio_band(c, a, top):
-    """The airport communications band carries the field's usable voice frequency."""
+    """The AIP communications table carries the field's usable voice frequency."""
     c.setStrokeGray(0.12)
     c.setLineWidth(0.52)
     c.rect(L, top - 23, WIDTH, 23)
-    if a.get("unicom_mhz"):
-        label = f"{a['name'].upper()} RADIO  A/G"
-        ink(c, L + WIDTH / 2, top - 8, label, 6.7, REGULAR, "center")
-        ink(c, L + WIDTH / 2, top - 19, com(a["unicom_mhz"]), 9.4, BOLD, "center")
-    else:
+    if not a.get("unicom_mhz"):
         ink(
             c,
             L + WIDTH / 2,
@@ -463,6 +459,19 @@ def _radio_band(c, a, top):
             REGULAR,
             "center",
         )
+        return top - 23
+    c.setFillGray(0.9)
+    c.rect(L, top - 10, WIDTH, 10, fill=1, stroke=1)
+    widths = (WIDTH * 0.22, WIDTH * 0.48, WIDTH * 0.30)
+    heads = ("SERVICE", "CALLSIGN", "FREQUENCY MHz")
+    values = ("A/G", f"{a['name'].upper()} RADIO", com(a["unicom_mhz"]))
+    x = L
+    for width, head, value in zip(widths, heads, values):
+        if x > L:
+            c.line(x, top, x, top - 23)
+        ink(c, x + width / 2, top - 7.4, head, 6.2, BOLD, "center")
+        ink(c, x + width / 2, top - 20, value, 8.4, BOLD, "center")
+        x += width
     return top - 23
 
 

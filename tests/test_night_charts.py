@@ -55,7 +55,7 @@ def test_enroute_inks_against_land_sea_and_coast():
 def test_plate_inks_and_black_label_backing():
     check([night.PLATE["151515"]], night.PLATE_BASE.values())
     check(
-        [night.PLATE[key] for key in ("274e90", "a22266", "164b6c")],
+        [night.PLATE[key] for key in ("274e90", "a22266", "164b6c", "25348a")],
         [night.PLATE["ffffff"], night.PLATE_BASE["d4ebf6"]],
     )
 

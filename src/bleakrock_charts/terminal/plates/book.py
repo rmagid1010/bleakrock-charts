@@ -1,7 +1,6 @@
 """Assemble the Bleakrock terminal book, linked airport index and procedure catalog."""
 
 from reportlab.lib.utils import simpleSplit
-from reportlab.pdfgen.canvas import Canvas
 
 from bleakrock_charts.branding import credit_document
 from bleakrock_charts.edition import ChartEdition
@@ -23,6 +22,7 @@ from bleakrock_charts.terminal.plates.type import (
     REGULAR,
     H,
     L,
+    NavyCanvas,
     R,
     W,
     chart_reference,
@@ -181,7 +181,7 @@ def build_book(file, data, ground, terrain, apps, deps):
             for i in range(len(pages))
         ]
         page_num += len(pages) + len(e["apps"]) + len(e["graphics"])
-    c = Canvas(str(file), pagesize=(W, H), pageCompression=1)
+    c = NavyCanvas(str(file), pagesize=(W, H), pageCompression=1)
     # Every heading and footer in the book prints this edition.
     edition = c.chart_edition = data.get("edition") or ChartEdition(
         None, None, str(data["build"])

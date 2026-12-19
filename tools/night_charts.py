@@ -47,6 +47,7 @@ IFR = {
 # Black paper, white ink, deep blue water and stepped warm relief.
 PLATE = {
     "151515": "ffffff",
+    "25348a": "c8d4ff",  # UK AIP navy ink
     "181818": "ffffff",
     "ffffff": "000000",
     "fffef9": "000000",

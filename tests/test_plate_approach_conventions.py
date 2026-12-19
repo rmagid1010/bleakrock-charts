@@ -186,8 +186,8 @@ def test_alt_set_line_and_numbered_notes_are_inside_the_strip(tmp_path):
     c.save()
     page = pymupdf.open(tmp_path / "strip.pdf")[0]
     text = dict(lines(page))
-    assert "ALTIMETER SETTING QNH" in text
-    assert "TRANSITION ALT 18000" in text
+    assert "TRANSITION ALTITUDE" in text and "18000" in text
+    assert "BEARINGS ARE GRID" in text
     numbered = [t for t in text if t.startswith("1. ")]
     assert numbered
     for line in page.get_text("dict")["blocks"]:
@@ -252,7 +252,7 @@ def test_no_faf_column_shows_procedure_turn_minimum(tmp_path, ndb_procedure):
     assert altitude == p["procedure_turn"]["altitude_ft"]
     text = render(tmp_path, [p], a, g)[0].get_text()
     assert "No FAF" not in text
-    assert "Minimum Alt" in text and "Procedure Turn" in text
+    assert f"{altitude:,}".replace(",", "") in text.replace(",", "")
 
 
 # --- Finding 9: MSA caption --------------------------------------------------
@@ -339,8 +339,8 @@ def test_minimums_list_each_category(tmp_path):
     page = render(tmp_path, [p])[0]
     texts = [t.strip() for t, _ in lines(page)]
     assert "B–D" not in page.get_text()
-    for cat, knots in (("B", "120"), ("C", "140"), ("D", "165")):
-        assert cat in texts and knots in texts
+    for cat, knots in (("A", "90"), ("B", "120"), ("C", "140"), ("D", "165")):
+        assert f"{cat}  ({knots} KT)" in texts
 
 
 def test_missed_icons_include_hold_fix_and_lighting_box(tmp_path):
