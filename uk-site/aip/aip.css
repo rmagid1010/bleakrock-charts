@@ -34,7 +34,23 @@ body.eaip {
 .chapters .leaf > a { padding-left: .85em; }
 .chapters details ul { padding-left: 1.1em; }
 .chapters summary a { color: #1a1aff; }
-.tree a.here { background: #0b0b85; color: #fff !important; }
+.tree a.here { outline: 1px solid #000; outline-offset: -1px; }
+.part > summary a { color: #fff; }
+.part > summary a.here { outline-color: #fff; }
+
+/* ---- table of contents to a part, and chart listings ---- */
+.part-banner { background: #0b0b85; color: #fff; text-align: center; font-size: 2.1rem; font-weight: 700; padding: 1.4rem 1rem; }
+.sheet h2.toc-chapter, .sheet h2.toc-title { color: #8b0000; text-align: center; text-transform: uppercase; margin: 1.1rem 0 .3rem; }
+.sheet h2.toc-chapter { font-size: 1.45rem; }
+.sheet h2.toc-title { font-size: 1.15rem; margin-bottom: 1.2rem; }
+ul.toc { list-style: none; padding: 0 0 0 .3rem; margin: 0; }
+ul.toc li { padding: .06rem 0; }
+ul.toc a { text-decoration: underline; margin-right: .35em; }
+ul.toc li.chap a { font-weight: 700; }
+ul.toc li.sub { padding-left: 1.6rem; }
+ul.toc li.aerodrome a { margin-right: 0; }
+table.listing td { background: #f0f0f0; border-color: #b8b8b8; padding: .2rem .25rem; }
+table.listing a { text-decoration: underline; }
 
 /* ---- the sheet ---- */
 .sheet { overflow: auto; padding: .6rem 1.75rem 3rem; min-width: 0; }

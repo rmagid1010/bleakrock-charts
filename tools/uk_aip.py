@@ -15,12 +15,14 @@ FT = 0.3048
 
 GEN = [
     ("gen-0-1", "GEN 0.1", "Preface"),
+    ("gen-0-6", "GEN 0.6", "Table of contents to Part 1"),
     ("gen-2-1", "GEN 2.1", "Measuring system, aircraft markings, holidays"),
     ("gen-2-2", "GEN 2.2", "Abbreviations used in AIS publications"),
     ("gen-3-2", "GEN 3.2", "Aeronautical charts"),
     ("gen-3-4", "GEN 3.4", "Communication services"),
 ]
 ENR = [
+    ("enr-0-1", "ENR 0.1", "Table of contents to Part 2"),
     ("enr-1-7", "ENR 1.7", "Altimeter setting procedures"),
     ("enr-2-1", "ENR 2.1", "FIR, CTA and CTR"),
     ("enr-3-1", "ENR 3.1", "Lower ATS routes"),
@@ -31,17 +33,24 @@ ENR = [
 # The eAIP contents tree: chapters, each a list of the sections above.
 CHAPTERS = {
     "GEN": [
-        ("GEN 0", "", ["gen-0-1"]),
+        ("GEN 0", "", ["gen-0-1", "gen-0-6"]),
         ("GEN 2", "TABLES AND CODES", ["gen-2-1", "gen-2-2"]),
         ("GEN 3", "SERVICES", ["gen-3-2", "gen-3-4"]),
     ],
     "ENR": [
+        ("ENR 0", "", ["enr-0-1"]),
         ("ENR 1", "GENERAL RULES AND PROCEDURES", ["enr-1-7"]),
         ("ENR 2", "AIR TRAFFIC SERVICES AIRSPACE", ["enr-2-1"]),
         ("ENR 3", "ATS ROUTES", ["enr-3-1"]),
         ("ENR 4", "RADIO NAVIGATION AIDS/SYSTEMS", ["enr-4-1", "enr-4-4"]),
         ("ENR 6", "EN-ROUTE CHARTS", None),
     ],
+}
+# Each part's heading opens its table of contents.
+PARTS = {
+    "GEN": ("gen-0-6", "PART 1 - GENERAL (GEN)", "GEN 0.6", 1),
+    "ENR": ("enr-0-1", "PART 2 - EN-ROUTE (ENR)", "ENR 0.1", 2),
+    "AD": ("ad-0-1", "PART 3 - AERODROMES (AD)", "AD 0.1", 3),
 }
 # AD 2 subsections published for every aerodrome.
 AD2_SECTIONS = [
@@ -195,6 +204,17 @@ class Site:
             )
         ad = [
             branch(
+                "AD 0",
+                [
+                    leaf(
+                        "ad-0-1.html",
+                        "AD 0.1 TABLE OF CONTENTS TO PART 3",
+                        current == "ad-0-1",
+                    )
+                ],
+                current == "ad-0-1",
+            ),
+            branch(
                 "AD 1 AERODROMES/HELIPORTS - INTRODUCTION",
                 [
                     leaf(
@@ -206,9 +226,11 @@ class Site:
             branch("AD 2 AERODROMES", aerodromes, current.startswith("ad-2-")),
         ]
 
-        def part(title, items, open_=True):
+        def part(key, items, open_=True):
+            slug, title = PARTS[key][:2]
             return (
-                f'<details class="part"{" open" if open_ else ""}><summary>{title}</summary>'
+                f'<details class="part"{" open" if open_ else ""}><summary>'
+                f'<a href="{slug}.html"{HERE if slug == current else ""}>{title}</a></summary>'
                 f'<ul class="chapters">{"".join(items)}</ul></details>'
             )
 
@@ -234,9 +256,9 @@ class Site:
 <nav class="frame-tabs">{tabs}</nav>
 <p class="effective">{effective}</p>
 <div class="tree">
-{part("PART 1 - GENERAL (GEN)", chapters("GEN"))}
-{part("PART 2 - EN-ROUTE (ENR)", chapters("ENR"))}
-{part("PART 3 - AERODROMES (AD)", ad)}
+{part("GEN", chapters("GEN"))}
+{part("ENR", chapters("ENR"))}
+{part("AD", ad)}
 </div>
 </aside>"""
 
@@ -591,13 +613,13 @@ class Site:
             "enr-6",
             "ENR 6",
             "En-route charts",
-            """
-<div class="chart-pair">
-<figure><a href="charts/Bleakrock-IFR-Enroute.pdf"><img src="charts/enr6-thumb.png" alt="ENR 6 lower ATS routes chart"></a><figcaption><b>ENR 6</b> En-route Chart – Lower ATS Routes <a class="button small" href="charts/Bleakrock-IFR-Enroute.pdf">PDF</a></figcaption></figure>
-<figure><a href="charts/Bleakrock-VFR-Sectional.pdf"><img src="charts/vfr-thumb.png" alt="ICAO 1:250 000 VFR chart"></a><figcaption><b>ICAO 1:250 000</b> Aeronautical Chart (VFR) <a class="button small" href="charts/Bleakrock-VFR-Sectional.pdf">PDF</a></figcaption></figure>
-</div>
-<p>Open either chart in the <a href="../plan/">flight planner</a> to plan a route over it.</p>
-""",
+            '<table class="aip listing"><tbody>'
+            "<tr><td>EN-ROUTE CHART – LOWER ATS ROUTES (ENR 6) – SFC-FL195</td></tr>"
+            '<tr><td><a href="charts/Bleakrock-IFR-Enroute.pdf">ENR 6-1</a></td></tr>'
+            "<tr><td>ICAO AERONAUTICAL CHART 1:250 000 (VFR) – BLEAKROCK</td></tr>"
+            '<tr><td><a href="charts/Bleakrock-VFR-Sectional.pdf">ENR 6-2</a></td></tr>'
+            "</tbody></table>"
+            '<p>Open either chart in the <a href="../plan/">flight planner</a> to plan a route over it.</p>',
         )
 
     # ---- AD ----------------------------------------------------------------
@@ -904,6 +926,72 @@ class Site:
 </div>"""
         self.page("index", "AIP", "Cover page", body, cover=True)
 
+    def contents(self):
+        """GEN 0.6, ENR 0.1 and AD 0.1: the table of contents to each part."""
+        sections = {slug: (code, title) for slug, code, title in GEN + ENR}
+
+        def item(href, code, text, cls=""):
+            return f'<li class="{cls}"><a href="{href}">{e(code)}</a> {text}</li>'
+
+        for key in ("GEN", "ENR", "AD"):
+            slug, title, code, n = PARTS[key]
+            items = []
+            if key == "AD":
+                items.append(
+                    item("ad-0-1.html", "AD 0.1", "AD 0.1 TABLE OF CONTENTS TO PART 3")
+                )
+                items.append(
+                    item(
+                        "ad-1-3.html",
+                        "AD 1",
+                        "<b>AERODROMES/HELIPORTS - INTRODUCTION</b>",
+                        "chap",
+                    )
+                )
+                items.append(
+                    item("ad-1-3.html", "AD 1.3", "AD 1.3 INDEX TO AERODROMES")
+                )
+                items.append(item("ad-1-3.html", "AD 2", "<b>AERODROMES</b>", "chap"))
+                for a in self.aerodromes:
+                    page = f"ad-2-{a['ident'].lower()}.html"
+                    items.append(
+                        f'<li class="aerodrome"><a href="{page}">{e(a["ident"])}&nbsp; {e(a["name"].upper())}</a></li>'
+                    )
+                    items += [
+                        item(f"{page}#ad2-{k}", f"AD 2.{k}", e(t.upper()), "sub")
+                        for k, t in AD2_SECTIONS
+                    ]
+            else:
+                for chapter, heading, slugs in CHAPTERS[key]:
+                    if slugs is None:
+                        target = chapter.lower().replace(" ", "-")
+                        items.append(
+                            item(
+                                f"{target}.html",
+                                chapter,
+                                f"<b>{e(heading)}</b>",
+                                "chap",
+                            )
+                        )
+                        continue
+                    if heading:
+                        items.append(
+                            item(
+                                f"{slugs[0]}.html",
+                                chapter,
+                                f"<b>{e(heading)}</b>",
+                                "chap",
+                            )
+                        )
+                    for s_ in slugs:
+                        c, t = sections[s_]
+                        items.append(item(f"{s_}.html", c, f"{e(c)} {e(t.upper())}"))
+            body = f"""<div class="part-banner">{e(title)}</div>
+<h2 class="toc-chapter">{e(code.split(".")[0])}</h2>
+<h2 class="toc-title">{e(code)} TABLE OF CONTENTS TO PART {n}</h2>
+<ul class="toc">{"".join(items)}</ul>"""
+            self.page(slug, code, f"Table of contents to Part {n}", body, cover=True)
+
     def extras(self):
         m, d = self.meta, self.data
         preview = d.get("preview")
@@ -984,6 +1072,7 @@ def generate(out, data, meta, book=None, register=None):
     site = Site(out, data, meta)
     site.index()
     site.extras()
+    site.contents()
     site.gen()
     site.enr()
     site.ad(book)
