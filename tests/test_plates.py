@@ -373,6 +373,7 @@ def test_book_bookmarks_index_links_and_page_sequence(book):
         assert toc[1] == [1, "Testfield  TF", 2]
         assert [title for _, title, _ in toc[2:]] == [
             *diagrams,
+            "AD 2-TF-2-2 Aerodrome data",
             "AD 2-TF-6-1 MORTON 1A",
             "AD 2-TF-8-1 VOR/DME RWY 09",
         ]

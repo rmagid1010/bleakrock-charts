@@ -8,22 +8,43 @@ import math
 
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from shapely import union_all
+from shapely.affinity import scale as shapely_scale
 from shapely.affinity import translate
 from shapely.geometry import LineString, Point, Polygon, box
 
-from bleakrock_charts.terminal.plates.type import BOLD, REGULAR, feet
+from bleakrock_charts.terminal.plates.type import BOLD, REGULAR, feet, grid_position
 
-# UK AIP aerodrome-chart surfaces. The greys carry a faint warm cast so the plate
+# UK AIP aerodrome-chart colours. The greys carry a faint warm cast so the plate
 # canvas, which turns pure greys into navy tints, leaves them grey.
-STRIP_GREEN = "#d3e8c6"
-STRIP_EDGE = "#9cc38a"
-GRASS_RUNWAY = "#9fc98a"
-RUNWAY_GREY = "#5d5a57"
-APRON_GREY = "#d0cdca"
-PAVING_EDGE = "#7e7b77"
+AERODROME_GREEN = "#bfe0cd"
+GRASS_RUNWAY = "#5fac73"
+GRASS_EDGE = "#3d8a52"
+GRAVEL_RUNWAY = "#b9a27a"
+GRAVEL_EDGE = "#7f6a48"
+RUNWAY_GREY = "#7d7a77"
+RUNWAY_EDGE = "#3e3c3a"
+APRON_GREY = "#e2dfdc"
+TAXIWAY_TAN = "#f1dcb6"
+PAVING_EDGE = "#8a8784"
+WINDSOCK_ORANGE = "#f08a24"
+HALO_WHITE = "#ffffff"
 # The ICAO graded strip either side of the runway centreline and beyond each end.
 STRIP_SIDE_M = 75
 STRIP_END_M = 60
+# Paving narrower than twice this is drawn as taxiway.
+APRON_HALF_WIDTH_M = 16
+# Largest plan scale, points per metre.
+MAX_SCALE = 1.2
+
+
+def runway_colours(surface):
+    """Fill and edge of a runway: grey paving, green grass, brown gravel or dirt."""
+    kind = str(surface).casefold()
+    if kind in ("paved", "asphalt", "concrete"):
+        return RUNWAY_GREY, RUNWAY_EDGE
+    if kind in ("grass", "turf"):
+        return GRASS_RUNWAY, GRASS_EDGE
+    return GRAVEL_RUNWAY, GRAVEL_EDGE
 
 
 def _path(c, xy, shell, holes=()):
@@ -187,8 +208,8 @@ class _LabelLayout:
 def _leader(c, route):
     if route is not None:
         # All annotation lines, including runway-number leaders, use this pen.
-        c.setStrokeGray(0.23)
-        c.setLineWidth(0.55)
+        c.setStrokeGray(0)
+        c.setLineWidth(0.5)
         p = c.beginPath()
         p.moveTo(*route.coords[0])
         for point in list(route.coords)[1:]:
@@ -206,11 +227,7 @@ def _pick_label(
         return False
     cx, cy, r, route = match
     _leader(c, route)
-    c.setFillGray(1)
-    c.rect(r[0], r[1], w, h, fill=1, stroke=0)
-    c.setFont(font, size)
-    c.setFillGray(0.03)
-    c.drawCentredString(cx, cy - size * 0.31, text)
+    _halo(c, cx, cy - size * 0.31, text, font, size)
     return True
 
 
@@ -283,80 +300,6 @@ def _permanent_labels(field, buildings, existing, min_separation):
     if picks:
         chosen.append(("Apron", max(picks, key=lambda item: item[0])[1]))
     return chosen
-
-
-def badge_angle(course):
-    """Rotation of a runway-number badge, following Jeppesen (legend p. 72).
-
-    The number reads along the runway axis, as on the Jeppesen planview, and
-    is turned so it is never upside down: an east-west runway (within 10° of
-    it) reads from bottom to top, a north-south runway is upright.
-    """
-    angle = -float(course) % 180  # runway axis measured counterclockwise from up
-    return angle - 180 if angle > 100 else angle
-
-
-def _threshold_box(c, end, anchor, layout):
-    rad = math.radians(end["course"])
-    ux, uy = math.sin(rad), math.cos(rad)
-    w, h = 19.5, 17
-    angle = badge_angle(end["course"])
-    t = math.radians(angle)
-    # Badge axes on the page: along its lettering (bx) and up its lettering (by).
-    bx, by = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
-    # Keep the sightline to the approach lights open outside a runway end.
-    offsets = (
-        ((18, 11), (18, -11), (23, 15), (23, -15), (25, 0))
-        if end.get("approach_light_fixtures")
-        else ((h / 2 + 1, 0), (h / 2 + 3, 0), (17, 0), (18, 8), (18, -8), (25, 15))
-    )
-    shapes = []
-    for length, side in offsets:
-        cx = anchor[0] - ux * length + uy * side
-        cy = anchor[1] - uy * length - ux * side
-        shapes.append(
-            (
-                (cx, cy),
-                Polygon(
-                    [
-                        (
-                            cx + bx[0] * i * w / 2 + by[0] * j * h / 2,
-                            cy + bx[1] * i * w / 2 + by[1] * j * h / 2,
-                        )
-                        for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))
-                    ]
-                ),
-            )
-        )
-    match = layout.place_shape(anchor, [shape for _, shape in shapes], gap=3.5)
-    if match is not None:
-        shape, route = match
-        cx, cy = next(center for center, s in shapes if s is shape)
-    else:
-        # Dense ramps: fall back to an upright badge anywhere nearby.
-        angle = 0
-        positions = [
-            (-ux * length + uy * side, -uy * length - ux * side)
-            for length, side in offsets
-        ]
-        found = layout.place(anchor, w, h, positions)
-        if found is None:
-            raise ValueError(f"Unable to place runway end {end['ident']}")
-        cx, cy, _, route = found
-    _leader(c, route)
-    c.saveState()
-    c.translate(cx, cy)
-    c.rotate(angle)
-    c.setStrokeGray(0.10)
-    c.setFillGray(1)
-    c.setLineWidth(0.65)
-    c.roundRect(-w / 2, -h / 2, w, h, 5, stroke=1, fill=1)
-    c.setFillGray(0.01)
-    c.setFont(BOLD, 8.3)
-    c.drawCentredString(0, 0.2, end["ident"])
-    c.setFont(REGULAR, 5.7)
-    c.drawCentredString(0, -6.2, f"{round(end['course']) % 360 or 360:03}°")
-    c.restoreState()
 
 
 BARRETTE_PT = 2.6  # smallest printed light bar, as Jeppesen exaggerates barrettes
@@ -445,48 +388,6 @@ def _grid_text(coord, positive, negative):
     return f"{positive if coord > 0 else negative} {abs(coord) / 1000:g} km"
 
 
-def _edge_grid(c, rect, xy, center, scale):
-    x, y, w, h = rect
-    cx, cz = center
-    px, pz = xy(cx, cz)
-    span = max(w, h) / scale
-    spacing = next(
-        (k for k in (100, 200, 500, 1000, 2000, 5000, 10000) if k >= span / 5), 10000
-    )
-    c.setStrokeGray(0.38)
-    c.setFillGray(0.25)
-    c.setLineWidth(0.37)
-    c.setFont(REGULAR, 5.2)
-    for axis, minworld, maxworld in (
-        ("x", cx + (x - px) / scale, cx + (x + w - px) / scale),
-        ("z", cz + (y - pz) / scale, cz + (y + h - pz) / scale),
-    ):
-        for k in range(
-            math.ceil(minworld / spacing), math.floor(maxworld / spacing) + 1
-        ):
-            coord = k * spacing
-            if axis == "x":
-                q, _ = xy(coord, cz)
-                c.line(q, y + h, q, y + h - 2.8)
-                c.line(q, y, q, y + 2.8)
-                if x + 27 < q < x + w - 25:
-                    c.drawCentredString(
-                        q,
-                        y + h - 7.5,
-                        _grid_text(coord, "E", "W"),
-                    )
-            else:
-                _, q = xy(cx, coord)
-                c.line(x, q, x + 2.8, q)
-                c.line(x + w, q, x + w - 2.8, q)
-                if y + 18 < q < y + h - 17:
-                    c.saveState()
-                    c.translate(x + w - 4, q)
-                    c.rotate(90)
-                    c.drawCentredString(0, 0, _grid_text(coord, "N", "S"))
-                    c.restoreState()
-
-
 SCALE_STEPS = (50, 100, 200, 250, 500, 1000, 2000, 2500, 5000)
 
 
@@ -538,15 +439,333 @@ def _scale_bars(c, x0, y0, longest, scale):
     return box(x0 - 4, y0 - 3, max(extent), y0 + 20)
 
 
-def draw_ground(c, rect, airport, ground):
-    """Draw the airport plan north-up and to scale inside a bottom-left (x,y,w,h) rectangle."""
+def _halo(c, x, y, text, font=REGULAR, size=6.3, align="center"):
+    """Plain AIP lettering: navy type on a thin white halo, no box."""
+    width = stringWidth(text, font, size)
+    left = {"left": x, "center": x - width / 2, "right": x - width}[align]
+    c.saveState()
+    c.setStrokeColor(HALO_WHITE)
+    c.setLineWidth(1.7)
+    c.setLineJoin(1)
+    t = c.beginText(left, y)
+    t.setFont(font, size)
+    t.setTextRenderMode(1)
+    t.textOut(text)
+    c.drawText(t)
+    c.restoreState()
+    c.setFont(font, size)
+    c.setFillGray(0)
+    c.drawString(left, y, text)
+
+
+def _runs_width(runs):
+    return sum(stringWidth(text, font, size) for text, font, size in runs)
+
+
+def _draw_runs(c, x, y, runs):
+    for text, font, size in runs:
+        c.setFont(font, size)
+        c.drawString(x, y, text)
+        x += stringWidth(text, font, size)
+
+
+def _callout(c, lines, anchor, layout, candidates):
+    """A UK AIP information box: white, navy-ruled, with a leader to its point.
+
+    Each line is a list of (text, font, size) runs.
+    """
+    width = max(_runs_width(line) for line in lines) + 6
+    height = 8 * len(lines) + 3
+    match = layout.place(anchor, width, height, candidates)
+    if match is None:
+        return False
+    cx, cy, r, route = match
+    _leader(c, route)
+    c.setFillGray(1)
+    c.setStrokeGray(0)
+    c.setLineWidth(0.5)
+    c.rect(r[0], r[1], width, height, fill=1, stroke=1)
+    c.setFillGray(0)
+    y = r[3] - 8
+    for line in lines:
+        _draw_runs(c, cx - _runs_width(line) / 2, y + 0.6, line)
+        y -= 8
+    return True
+
+
+def _around(width, height, near=(10, 18, 28, 40, 54, 70)):
+    """Footprint centre offsets in rings around an anchor."""
+    for d in near:
+        for i in range(16):
+            angle = math.tau * i / 16
+            yield (
+                (width / 2 + d) * math.cos(angle),
+                (height / 2 + d) * math.sin(angle),
+            )
+
+
+def field_extent(field, nearby):
+    """World polygon of the aerodrome: runway strips, paving and buildings."""
+    parts = []
+    for r in field["runways"]:
+        (x1, z1), (x2, z2) = [(e["x"], e["z"]) for e in r["ends"]]
+        length = math.hypot(x2 - x1, z2 - z1)
+        if length < 0.01:
+            continue
+        ux, uz = (x2 - x1) / length, (z2 - z1) / length
+        # The ICAO graded strip either side of the centreline and beyond each end.
+        axis = LineString(
+            [
+                (x1 - ux * STRIP_END_M, z1 - uz * STRIP_END_M),
+                (x2 + ux * STRIP_END_M, z2 + uz * STRIP_END_M),
+            ]
+        )
+        parts.append(axis.buffer(r["width_m"] / 2 + STRIP_SIDE_M, cap_style=2))
+    for s in field.get("surfaces", []):
+        if len(s["polygon"]) >= 3:
+            parts.append(Polygon(s["polygon"]).buffer(0))
+    for b in nearby:
+        if len(b["polygon"]) >= 3:
+            parts.append(Polygon(b["polygon"]).buffer(0))
+    return union_all(parts).convex_hull.buffer(18, join_style=1)
+
+
+def _fit(extent, rect, insets, pad):
+    """Largest scale and centre that keep the aerodrome clear of the inset boxes."""
+    x, y, w, h = rect
+    frame = box(x + pad, y + pad, x + w - pad, y + h - pad)
+    blocked = union_all([box(*b).buffer(5) for b in insets]) if insets else None
+    west, south, east, north = extent.bounds
+    cx, cz = (west + east) / 2, (south + north) / 2
+    fw, fh = frame.bounds[2] - frame.bounds[0], frame.bounds[3] - frame.bounds[1]
+    high = min(fw / max(east - west, 1), fh / max(north - south, 1), MAX_SCALE)
+    mx, my = frame.centroid.x, frame.centroid.y
+
+    def placed(scale, ox, oy):
+        return translate(
+            shapely_scale(translate(extent, -cx, -cz), scale, scale, origin=(0, 0)),
+            mx + ox,
+            my + oy,
+        )
+
+    def where(scale):
+        room_x = max(0.0, (fw - (east - west) * scale) / 2)
+        room_y = max(0.0, (fh - (north - south) * scale) / 2)
+        offsets = sorted(
+            {
+                (room_x * i / 6, room_y * j / 6)
+                for i in range(-6, 7)
+                for j in range(-6, 7)
+            },
+            key=lambda o: math.hypot(*o),
+        )
+        for ox, oy in offsets:
+            shape = placed(scale, ox, oy)
+            if frame.covers(shape) and (
+                blocked is None or not shape.intersects(blocked)
+            ):
+                return ox, oy
+        return None
+
+    low = high * 0.2
+    best = where(low)
+    if best is None:
+        # Crowded corners: centre the field at the smallest trial scale.
+        return low, cx, cz, mx, my
+    top = where(high)
+    if top is not None:
+        low, best = high, top
+    else:
+        for _ in range(14):
+            mid = (low + high) / 2
+            found = where(mid)
+            if found is None:
+                high = mid
+            else:
+                low, best = mid, found
+    return low, cx, cz, mx + best[0], my + best[1]
+
+
+def _surface_parts(surfaces):
+    """Split paving into aprons (broad) and taxiways (narrow), as world polygons."""
+    import shapely
+
+    polys = [
+        Polygon(s["polygon"], [h for h in s["holes"] if len(h) >= 3]).buffer(0)
+        for s in surfaces
+        if len(s["polygon"]) >= 3
+    ]
+    if not polys:
+        return [], []
+    paving = union_all(polys)
+    r = APRON_HALF_WIDTH_M
+    broad = paving.buffer(-r, join_style=2).buffer(r + 0.5, join_style=2)
+    broad = broad.intersection(paving)
+    taxiways = []
+    for part in shapely.get_parts(paving.difference(broad)):
+        # Long narrow strips are taxiways; corner slivers stay apron.
+        if part.area > (2 * r) ** 2 * 1.5:
+            taxiways.append(part)
+        elif part.area > 0:
+            broad = broad.union(part)
+    aprons = [p for p in shapely.get_parts(broad) if p.area > 1]
+    return aprons, taxiways
+
+
+def _shape_path(c, xy, geom):
+    import shapely
+
+    p = c.beginPath()
+    for poly in shapely.get_parts(geom):
+        if poly.geom_type != "Polygon":
+            continue
+        for ring in (poly.exterior, *poly.interiors):
+            coords = list(ring.coords)
+            if len(coords) < 3:
+                continue
+            p.moveTo(*xy(*coords[0]))
+            for point in coords[1:]:
+                p.lineTo(*xy(*point))
+            p.close()
+    return p
+
+
+def _runway_marks(c, r, a, b, width_pt, scale):
+    """Threshold bars, painted designators, centreline and edge lights."""
+    (ax, ay), (bx, by) = a, b
+    d = math.hypot(bx - ax, by - ay)
+    ux, uy = (bx - ax) / d, (by - ay) / d
+    px, py = -uy, ux
+    half = width_pt / 2
+    paved = r["surface"] == "Paved"
+    c.saveState()
+    if paved and half > 1.05 and d > 40:
+        c.setLineWidth(0.45)
+        c.setStrokeGray(1)
+        c.setDash(3, 3)
+        lead = min(d * 0.2, 4 + width_pt * 2.2)
+        c.line(ax + ux * lead, ay + uy * lead, bx - ux * lead, by - uy * lead)
+        c.setDash()
+    if paved and width_pt >= 4:
+        bars = 6 if width_pt >= 7 else 4
+        length = min(5.0, max(1.6, 30 * scale))
+        c.setStrokeGray(1)
+        c.setLineWidth(max(0.35, width_pt / (bars * 3.2)))
+        for (sx, sy), (vx, vy), ident in (
+            ((ax, ay), (ux, uy), r["ends"][0]["ident"]),
+            ((bx, by), (-ux, -uy), r["ends"][1]["ident"]),
+        ):
+            for k in range(bars):
+                off = -half * 0.8 + (k + 0.5) * (1.6 * half / bars)
+                ox, oy = sx + px * off + vx * 1.0, sy + py * off + vy * 1.0
+                c.line(ox, oy, ox + vx * length, oy + vy * length)
+            size = min(7.0, width_pt * 0.78)
+            if size >= 3.2:
+                tx = sx + vx * (length + 1.6 + size * 0.1)
+                ty = sy + vy * (length + 1.6 + size * 0.1)
+                c.saveState()
+                c.translate(tx, ty)
+                # The number reads from the approach, its foot to the threshold.
+                c.rotate(math.degrees(math.atan2(vy, vx)) - 90)
+                c.setFillGray(1)
+                c.setFont(BOLD, size)
+                c.drawCentredString(0, 0, ident)
+                c.restoreState()
+    if r.get("edge_lights_stock") and width_pt >= 2.5:
+        step = max(60 * scale, 7.0)
+        count = int(d // step)
+        c.setStrokeGray(0)
+        c.setFillGray(1)
+        c.setLineWidth(0.3)
+        for k in range(count + 1):
+            t = 0 if count == 0 else k * d / count
+            for side in (-1, 1):
+                c.circle(
+                    ax + ux * t + px * side * (half + 1.1),
+                    ay + uy * t + py * side * (half + 1.1),
+                    0.75,
+                    stroke=1,
+                    fill=1,
+                )
+    c.restoreState()
+
+
+def _along_footprint(cx, cy, ux, uy, tw, th=8):
+    return Polygon(
+        [
+            (cx + ux * a + uy * b, cy + uy * a - ux * b)
+            for a, b in (
+                (-tw / 2, -th / 2),
+                (tw / 2, -th / 2),
+                (tw / 2, th / 2),
+                (-tw / 2, th / 2),
+            )
+        ]
+    )
+
+
+def _along_angle(ux, uy):
+    angle = math.degrees(math.atan2(uy, ux))
+    if angle > 90:
+        angle -= 180
+    if angle <= -90:
+        angle += 180
+    return angle
+
+
+def _bearing_arrow(c, layout, end, anchor, inward, half):
+    """The runway bearing beside its threshold: ◄ 030°, arrow in the landing direction."""
+    ux, uy = inward
+    text = f"{round(end['course']) % 360 or 360:03}°"
+    tw = stringWidth(text, BOLD, 6.2) + 9
+    for depth in (0.14, 0.22, 0.3, 0.08, 0.38):
+        for side in (1, -1):
+            for gap in (6, 10, 14):
+                off = side * (half + gap)
+                cx = anchor[0] + ux * depth * end["_length_pt"] - uy * off
+                cy = anchor[1] + uy * depth * end["_length_pt"] + ux * off
+                shape = _along_footprint(cx, cy, ux, uy, tw)
+                if layout.free(shape):
+                    layout.labels.append(shape)
+                    angle = _along_angle(ux, uy)
+                    c.saveState()
+                    c.translate(cx, cy)
+                    c.rotate(angle)
+                    flip = (
+                        1 if abs(math.degrees(math.atan2(uy, ux)) - angle) < 1 else -1
+                    )
+                    c.setFillGray(0)
+                    c.setFont(BOLD, 6.2)
+                    c.drawCentredString(-flip * 2.5, -2.2, text)
+                    tip = flip * tw / 2
+                    head = c.beginPath()
+                    head.moveTo(tip, 0)
+                    head.lineTo(tip - flip * 4.2, 1.9)
+                    head.lineTo(tip - flip * 4.2, -1.9)
+                    head.close()
+                    c.drawPath(head, fill=1, stroke=0)
+                    c.restoreState()
+                    return True
+    return False
+
+
+def draw_ground(c, rect, airport, ground, insets=()):
+    """Draw the aerodrome plan north-up, to scale, in a bottom-left (x, y, w, h) rect.
+
+    The plan follows the UK AIP aerodrome chart: green aerodrome grass, grey
+    runways with their markings, grey aprons, tan taxiways and navy
+    buildings, plain halo labels and boxed threshold callouts. `insets` are
+    page rectangles (x0, y0, x1, y1) for the caller's information boxes; the
+    aerodrome is scaled and placed clear of them. Returns the scale in
+    points per metre.
+    """
     name = airport["name"] if isinstance(airport, dict) else str(airport)
     field = ground.get("airports", ground).get(name, ground)
     runways = field["runways"]
     ends = field["ends"]
     x, y, w, h = rect
     if not runways or w <= 0 or h <= 0:
-        return
+        return None
     c.saveState()
     frame = c.beginPath()
     frame.rect(x, y, w, h)
@@ -575,61 +794,35 @@ def draw_ground(c, rect, airport, ground):
         if real_bounds[0] - 240 < s["x"] < real_bounds[2] + 240
         and real_bounds[1] - 240 < s["z"] < real_bounds[3] + 240
     ]
-    for s in nearby:
-        allpoints.extend(s["polygon"])
-    west, south = map(min, zip(*allpoints))
-    east, north = map(max, zip(*allpoints))
-    pad = min(38, w * 0.11, h * 0.145)
-    scale = min(
-        (w - 2 * pad) / max(east - west, 1), (h - 2 * pad - 16) / max(north - south, 1)
-    )
-    cx = (west + east) / 2
-    cz = (south + north) / 2
+    extent = field_extent(field, nearby)
+    pad = min(30, w * 0.08, h * 0.08)
+    scale, cx, cz, px0, py0 = _fit(extent, rect, insets, pad)
 
     def xy(wx, wz):
-        return (x + w / 2 + (wx - cx) * scale, y + h / 2 + 5 + (wz - cz) * scale)
+        return (px0 + (wx - cx) * scale, py0 + (wz - cz) * scale)
 
-    _edge_grid(c, rect, xy, (cx, cz), scale)
-    # UK AIP aerodrome charts show each runway strip as pale green grass.
-    for r in runways:
-        e1, e2 = r["ends"]
-        ax, ay = xy(e1["x"], e1["z"])
-        bx, by = xy(e2["x"], e2["z"])
-        d = math.hypot(bx - ax, by - ay)
-        if d < 0.01:
+    # Aerodrome grass, then paving, buildings and runways.
+    c.setFillColor(AERODROME_GREEN)
+    c.drawPath(_shape_path(c, xy, extent), fill=1, stroke=0)
+    aprons, taxiways = _surface_parts(surfaces)
+    for geom, fill in ((aprons, APRON_GREY), (taxiways, TAXIWAY_TAN)):
+        if not geom:
             continue
-        ux, uy = (bx - ax) / d, (by - ay) / d
-        half = max(2.0, (r["width_m"] / 2 + STRIP_SIDE_M) * scale)
-        beyond = STRIP_END_M * scale
-        sx, sy = -uy * half, ux * half
-        strip = c.beginPath()
-        strip.moveTo(ax - ux * beyond + sx, ay - uy * beyond + sy)
-        strip.lineTo(bx + ux * beyond + sx, by + uy * beyond + sy)
-        strip.lineTo(bx + ux * beyond - sx, by + uy * beyond - sy)
-        strip.lineTo(ax - ux * beyond - sx, ay - uy * beyond - sy)
-        strip.close()
-        c.setFillColor(STRIP_GREEN)
-        c.setStrokeColor(STRIP_EDGE)
-        c.setLineWidth(0.3)
-        c.drawPath(strip, fill=1, stroke=1)
-    for s in surfaces:
-        c.setFillColor(APRON_GREY)
+        c.setFillColor(fill)
         c.setStrokeColor(PAVING_EDGE)
-        c.setLineWidth(0.38)
-        c.drawPath(_path(c, xy, s["polygon"], s["holes"]), fill=1, stroke=1, fillMode=0)
+        c.setLineWidth(0.3)
+        c.drawPath(_shape_path(c, xy, union_all(geom)), fill=1, stroke=1, fillMode=0)
     for s in nearby:
-        # Buildings are solid navy, hangars a shade darker than other structures.
-        c.setFillGray(0.0 if s["kind"] == "hangar" else 0.25)
+        c.setFillGray(0.0 if s["kind"] == "hangar" else 0.18)
         c.setStrokeGray(0.0)
-        c.setLineWidth(0.35)
+        c.setLineWidth(0.3)
         c.drawPath(_path(c, xy, s["polygon"]), fill=1, stroke=1)
     for obj in field.get("structures", []):
         if obj["kind"] != "windsock" or not obj["built_stock"]:
             continue
         sx, sy = xy(obj["x"], obj["z"])
-        # The wind-cone symbol marks the installation; its direction is live in the simulator.
-        c.setStrokeGray(0.1)
-        c.setFillGray(1)
+        c.setStrokeGray(0)
+        c.setFillColor(WINDSOCK_ORANGE)
         c.setLineWidth(0.48)
         c.line(sx, sy - 2.5, sx, sy + 2)
         cone = c.beginPath()
@@ -638,7 +831,9 @@ def draw_ground(c, rect, airport, ground):
         cone.lineTo(sx, sy + 0.3)
         cone.close()
         c.drawPath(cone, stroke=1, fill=1)
-    layout = _LabelLayout((x + 3, y + 4, x + w - 9, y + h - 10))
+    layout = _LabelLayout((x + 3, y + 3, x + w - 3, y + h - 3))
+    for b in insets:
+        layout.fixed.append(box(*b).buffer(1.5))
     for r in runways:
         e1, e2 = r["ends"]
         ax, ay = xy(e1["x"], e1["z"])
@@ -656,35 +851,15 @@ def draw_ground(c, rect, airport, ground):
         p.lineTo(bx - crossx, by - crossy)
         p.lineTo(ax - crossx, ay - crossy)
         p.close()
-        c.setFillColor(RUNWAY_GREY if r["surface"] == "Paved" else GRASS_RUNWAY)
-        c.drawPath(p, fill=1, stroke=0)
-        if half > 1.05 and d > 40:
-            c.saveState()
-            c.setLineWidth(0.45)
-            c.setStrokeGray(1)
-            c.setDash(3, 3)
-            c.line(ax + ux * 2, ay + uy * 2, bx - ux * 2, by - uy * 2)
-            c.restoreState()
+        fill, edge = runway_colours(r["surface"])
+        c.setFillColor(fill)
+        c.setStrokeColor(edge)
+        c.setLineWidth(0.35)
+        c.drawPath(p, fill=1, stroke=1)
+        _runway_marks(c, r, (ax, ay), (bx, by), half * 2, scale)
     layout.fixed.extend(
         g for e in ends if (g := _approach_lights(c, xy, e, scale)) is not None
     )
-    # The orientation compass and scale are inside the clipped plan frame.
-    c.setFillGray(0)
-    c.setStrokeGray(0)
-    nx, ny = x + 15, y + h - 31
-    c.setLineWidth(0.8)
-    c.line(nx, ny - 4, nx, ny + 9)
-    p = c.beginPath()
-    p.moveTo(nx, ny + 14)
-    p.lineTo(nx - 3, ny + 5)
-    p.lineTo(nx, ny + 7)
-    p.lineTo(nx + 3, ny + 5)
-    p.close()
-    c.drawPath(p, fill=1, stroke=0)
-    c.setFont(BOLD, 7)
-    c.drawCentredString(nx, ny + 16, "N")
-    layout.fixed.append(box(x + 4, ny - 7, nx + 7, y + h - 3))
-    layout.fixed.append(_scale_bars(c, x + 9, y + 6, min(110, w * 0.32), scale))
     if isinstance(airport, dict) and "x" in airport:
         layout.protect_point(xy(airport["x"], airport["z"]), 3.3)
     labels = []
@@ -698,11 +873,9 @@ def draw_ground(c, rect, airport, ground):
         layout.protect_point(xy(p["x"], p["z"]), 1.5)
     for e in ends:
         layout.protect_point(xy(e["x"], e["z"]), 0.5)
+    elevation = min(e["elevation_ft"] for e in ends)
     for obj in nearby:
-        if (
-            obj["kind"] in ("tower", "mast")
-            and obj["top_ft"] >= min(e["elevation_ft"] for e in ends) + 50
-        ):
+        if obj["kind"] in ("tower", "mast") and obj["top_ft"] >= elevation + 50:
             ox, oy = xy(obj["x"], obj["z"])
             layout.protect_point((ox, oy), 1.5)
             # Labels and leaders keep clear of the whole symbol, not only its base.
@@ -710,89 +883,83 @@ def draw_ground(c, rect, airport, ground):
     for r in runways:
         axis = LineString([xy(e["x"], e["z"]) for e in r["ends"]])
         layout.fixed.append(
-            axis.buffer(max(0.60, r["width_m"] * scale / 2), cap_style=2)
+            axis.buffer(max(0.60, r["width_m"] * scale / 2) + 1.2, cap_style=2)
         )
-    along_labels = []
+    callouts = []
     for r in runways:
         a, b = r["ends"]
         p, q = xy(a["x"], a["z"]), xy(b["x"], b["z"])
         dx, dy = q[0] - p[0], q[1] - p[1]
         d = math.hypot(dx, dy)
         ux, uy = dx / d, dy / d
-        angle = math.degrees(math.atan2(dy, dx))
-        if angle > 90:
-            angle -= 180
-        if angle <= -90:
-            angle += 180
-        # UK AIP aerodrome charts give runway dimensions in metres.
-        label = f"{round(r['length_m'])} × {round(r['width_m'])} m"
-        offsets = (7, -7, 11, -11, 15, -15)
-        fractions = (0.4, 0.6, 0.28, 0.72, 0.2, 0.8, 0.5)
-        for fraction, offset in ((f, o) for o in offsets for f in fractions):
-            lx = p[0] + dx * fraction + uy * offset
-            ly = p[1] + dy * fraction - ux * offset
-            tw = stringWidth(label, BOLD, 6.5) + 1.5
-            footprint = Polygon(
-                [
-                    (lx + ux * a + uy * b, ly + uy * a - ux * b)
-                    for a, b in ((-tw / 2, -4), (tw / 2, -4), (tw / 2, 4), (-tw / 2, 4))
-                ]
-            )
-            if layout.free(footprint):
-                break
+        half = max(0.6, r["width_m"] * scale / 2)
+        # UK AIP aerodrome charts give runway dimensions in metres along the runway.
+        label = f"{round(r['length_m'])}m x {round(r['width_m'])}m"
+        tw = stringWidth(label, REGULAR, 6.4) + 2
+        for fraction, gap in (
+            (f, g) for g in (6, 9, 13, 18) for f in (0.5, 0.42, 0.58, 0.34, 0.66)
+        ):
+            for side in (1, -1):
+                lx = p[0] + dx * fraction + uy * side * (half + gap)
+                ly = p[1] + dy * fraction - ux * side * (half + gap)
+                footprint = _along_footprint(lx, ly, ux, uy, tw)
+                if layout.free(footprint):
+                    break
+            else:
+                continue
+            break
         else:
             raise ValueError(
                 f"Unable to place runway dimensions for {name} {r['pair']}"
             )
         c.saveState()
         c.translate(lx, ly)
-        c.rotate(angle)
-        c.setFillGray(1)
-        c.rect(-tw / 2, -3.8, tw, 8.0, fill=1, stroke=0)
-        c.setFont(BOLD, 6.5)
+        c.rotate(_along_angle(ux, uy))
+        c.setFont(REGULAR, 6.4)
         c.setFillGray(0)
-        c.drawCentredString(0, -2.3, label)
+        c.drawCentredString(0, -2.2, label)
         c.restoreState()
         layout.labels.append(footprint)
-        for e in r["ends"]:
-            qx, qy = xy(e["x"], e["z"])
-            _threshold_box(c, e, (qx, qy), layout)
-            # Beside its own threshold, a little way in along the runway, so
-            # the leader is short and the label cannot be read against the
-            # other end of a nearby runway (Jeppesen legend item 6).
-            slope = math.radians(e["course"])
-            inward = (math.sin(slope), math.cos(slope))
-            lateral = (math.cos(slope), -math.sin(slope))
-            spots = [
-                (
-                    lateral[0] * width + inward[0] * depth,
-                    lateral[1] * width + inward[1] * depth,
-                )
-                for depth in (8, 14, 2, 22)
-                for width in (14, -14, 20, -20, 28, -28, 38, -38)
-            ]
+        for e, anchor, inward in ((a, p, (ux, uy)), (b, q, (-ux, -uy))):
+            e["_length_pt"] = d
+            _bearing_arrow(c, layout, e, anchor, inward, half)
+            del e["_length_pt"]
             ee = e.get("pavement_threshold_ft")
             if ee is None:
                 ee = e["elevation_ft"]
-            along_labels.append(("THR " + feet(ee), (qx, qy), spots))
-    for msg, where, spots in along_labels:
-        _pick_label(c, msg, where, layout, spots, size=5.8)
+            lines = [
+                [
+                    ("Rwy ", REGULAR, 6.2),
+                    (e["ident"], BOLD, 6.2),
+                    (" Thr Elev ", REGULAR, 6.2),
+                    (feet(ee), BOLD, 6.2),
+                ],
+                [(grid_position(e["x"], e["z"]), REGULAR, 5.8)],
+            ]
+            # Outside the runway end first, then to either side of it.
+            ox, oy = -inward[0], -inward[1]
+            spots = [
+                (ox * dist + inward[1] * lat, oy * dist - inward[0] * lat)
+                for dist in (30, 44, 18, 60)
+                for lat in (0, 34, -34, 52, -52)
+            ]
+            callouts.append((lines, anchor, spots))
+    for lines, anchor, spots in callouts:
+        width = max(_runs_width(line) for line in lines) + 6
+        _callout(c, lines, anchor, layout, spots + list(_around(width, 19)))
     obstructions = []
     for obj in nearby:
-        if (
-            obj["kind"] not in ("tower", "mast")
-            or obj["top_ft"] < min(e["elevation_ft"] for e in ends) + 50
-        ):
+        if obj["kind"] not in ("tower", "mast") or obj["top_ft"] < elevation + 50:
             continue
         sx, sy = xy(obj["x"], obj["z"])
         _obstacle(c, sx, sy)
-        obstructions.append((feet(obj["top_ft"]), sx, sy))
-    # Short leader labels refer to surveyed facilities and physical features.
-    # A fresh-game chart omits facilities that require an upgrade.
+        obstructions.append(
+            (f"{feet(obj['top_ft'])} ({feet(obj['top_ft'] - elevation)})", sx, sy)
+        )
     if isinstance(airport, dict) and "x" in airport:
         sx, sy = xy(airport["x"], airport["z"])
         c.setFillGray(1)
-        c.setStrokeGray(0.12)
+        c.setStrokeGray(0)
         c.setLineWidth(0.48)
         c.circle(sx, sy, 3.0, stroke=1, fill=1)
         for off in (-1.35, 1.35):
@@ -815,7 +982,8 @@ def draw_ground(c, rect, airport, ground):
                 for dx in (-32, 33, -53, 54, -78, 79, -98, 98)
                 for dy in (15, -16, -28, 29, 42, -43)
             ],
-            size=6.1,
+            size=6.4,
+            font=BOLD,
         )
 
     # On each side of the field, fan dense apron labels in geographic order.
@@ -824,7 +992,7 @@ def draw_ground(c, rect, airport, ground):
     groups = {}
     for text, p in labels:
         ax, ay = xy(p["x"], p["z"])
-        side = 1 if ax >= x + w / 2 else -1
+        side = 1 if ax >= px0 else -1
         groups.setdefault(side, []).append((text, ax, ay))
     for direction, group in groups.items():
         ordered = sorted(group, key=lambda t: (t[2], t[1]))
@@ -833,24 +1001,21 @@ def draw_ground(c, rect, airport, ground):
             centers.append(max(ay, centers[-1] + 13) if centers else ay)
         drift = sum(cy - entry[2] for cy, entry in zip(centers, ordered)) / len(centers)
         for (text, ax, ay), cy in zip(ordered, centers):
-            c.setStrokeGray(0)
-            c.setLineWidth(0.5)
-            c.setFillGray(1)
-            c.circle(ax, ay, 1.5, stroke=1, fill=1)
             shift = cy - drift - ay
             spots = [
                 (direction * d, shift + dy)
                 for dy in (0, -4, 4, -9, 9, -15, 15, -23, 23)
                 for d in (36, 50, 68, 86)
             ]
-            _pick_label(c, text, (ax, ay), layout, spots, size=6.3)
+            _pick_label(c, text, (ax, ay), layout, spots, size=6.6, font=BOLD)
     for text, sx, sy in obstructions:
         _pick_label(
             c,
             text,
             (sx, sy),
             layout,
-            [(11, 5), (-11, 5), (15, -5), (-15, -5), (22, 8), (-22, 8)],
-            size=5.8,
+            [(14, 5), (-14, 5), (18, -5), (-18, -5), (26, 8), (-26, 8)],
+            size=6,
         )
     c.restoreState()
+    return scale

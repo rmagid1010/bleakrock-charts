@@ -41,7 +41,13 @@ def plate_index(procedures, document, register):
     for ident, airport in airports.items():
         expected = {
             # Second sheet title as printed on 10-9 and in its 10-9A band.
-            idx: "Take-off & obstacle departure notes" if i else "Airport diagram"
+            idx: (
+                "Airport diagram"
+                if i == 0
+                else "Aerodrome data"
+                if i == 1
+                else "Take-off & obstacle departure notes"
+            )
             for i, idx in enumerate(airport["diagram_indices"])
         }
         expected.update(

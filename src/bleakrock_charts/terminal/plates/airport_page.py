@@ -1,8 +1,10 @@
-"""Airport diagram and briefing sheets, in 396 × 612 PDF points.
+"""UK AIP aerodrome chart and aerodrome data sheets, in 396 × 612 PDF points.
 
-The user-supplied Introduction to Jeppesen Navigation Charts, PDF pp. 71–75
-and the annotated airport diagram on p. 124, guide the order of these bands.
-All numerics and routing text come from the simulator chart generation inputs.
+The aerodrome chart (AD 2-XX-2-1) is a whole-page plan with its information
+boxes laid over it, as on the UK AIP charts. The aerodrome data sheet
+(AD 2-XX-2-2) carries the runway characteristics, take-off and alternate
+minima and the departure notes; further sheets continue the notes. All
+numerics and routing text come from the simulator chart generation inputs.
 """
 
 import re
@@ -19,7 +21,7 @@ from bleakrock_charts.terminal.plates.departure_text import (
     climb_text,
     feet_text,
 )
-from bleakrock_charts.terminal.plates.diagram import draw_ground
+from bleakrock_charts.terminal.plates.diagram import _scale_bars, draw_ground
 from bleakrock_charts.terminal.plates.type import (
     BOLD,
     BOTTOM,
@@ -375,7 +377,13 @@ def _routing_notes(a, g, apps, deps):
 
 
 def airport_pages(a, g, apps, deps, eligible=None, run_status=None):
-    """Return measured page descriptors; the same descriptors drive rendering."""
+    """Return measured page descriptors; the same descriptors drive rendering.
+
+    The first page is the aerodrome chart, a whole-page plan as in the UK AIP.
+    The second carries the aerodrome data: runway characteristics, take-off
+    and alternate minima, remarks and as many departure notes as fit. Further
+    pages continue the notes.
+    """
     rw = _runway_table(g)
     takeoff, alt = _minima(g, apps, deps)
     remarks = []
@@ -388,48 +396,24 @@ def airport_pages(a, g, apps, deps, eligible=None, run_status=None):
             remarks.insert(0, "Day only.")
     fixed_note = " ".join(remarks)
     footheight = 9 * len(_wrap(fixed_note, REGULAR, 6.9, 140)) + 5 if fixed_note else 0
-    comm_height = 23
     available = (
-        TOP
-        - comm_height
-        - BOTTOM
-        - rw.height
-        - max(takeoff.height, alt.height + footheight)
+        TOP - BOTTOM - rw.height - max(takeoff.height, alt.height + footheight) - 6
     )
-    minplan = 230 if len(g["runways"]) > 1 else 215
     notes = list(_routing_notes(a, g, apps, deps))
     first = []
-    while (
-        notes
-        and sum(b.height for b in first) + notes[0].height + BAND + minplan + 8
-        <= available
-    ):
+    while notes and sum(b.height for b in first) + notes[0].height + BAND <= available:
         first.append(notes.pop(0))
-    if notes and sum(b.height for b in first + notes) <= TOP - BOTTOM - BAND - 6:
-        notes = first + notes
-        first = []
-    continuation = 10 if notes else 0
-    plan_h = (
-        available
-        - sum(b.height for b in first)
-        - (BAND + 5 if first else 1)
-        - continuation
-    )
-    if plan_h < minplan - 1:
-        raise ValueError(
-            f"Core airport bands leave only {plan_h:.1f} pt at {a['name']}"
-        )
     result = [
+        {"kind": "chart"},
         {
-            "first": True,
+            "kind": "data",
             "rw": rw,
             "takeoff": takeoff,
             "alternate": alt,
             "remarks": fixed_note,
             "continuation": bool(notes),
-            "plan_h": plan_h,
             "blocks": first,
-        }
+        },
     ]
     while notes:
         room = TOP - BOTTOM - BAND - 6
@@ -440,7 +424,7 @@ def airport_pages(a, g, apps, deps, eligible=None, run_status=None):
             room -= item.height
         if not blocks:
             raise ValueError("Airport briefing paragraph exceeds a page")
-        result.append({"first": False, "blocks": blocks})
+        result.append({"kind": "notes", "blocks": blocks})
     return result
 
 
@@ -475,18 +459,229 @@ def _radio_band(c, a, top):
     return top - 23
 
 
+@dataclass
+class Inset:
+    """A UK AIP information box on the aerodrome chart: titled rows of cells."""
+
+    widths: tuple
+    rows: list  # (cells, style) with style "title", "head" or "body"
+    size: float = 6.1
+    pitch: float = 9.6
+
+    @property
+    def width(self):
+        return sum(self.widths)
+
+    @property
+    def height(self):
+        return self.pitch * len(self.rows)
+
+    def draw(self, c, x, top):
+        c.saveState()
+        c.setFillGray(1)
+        c.setStrokeGray(0)
+        c.setLineWidth(0.6)
+        c.rect(x, top - self.height, self.width, self.height, fill=1, stroke=1)
+        y = top
+        for cells, style in self.rows:
+            c.setLineWidth(0.35)
+            c.line(x, y, x + self.width, y)
+            font = BOLD if style in ("title", "head") else REGULAR
+            if style == "title":
+                ink(c, x + 3, y - self.pitch + 2.9, cells[0], self.size, BOLD)
+            else:
+                left = x
+                for k, (cell, w) in enumerate(zip(cells, self.widths)):
+                    if k:
+                        c.line(left, y, left, y - self.pitch)
+                    cell = str(cell)
+                    if style == "head" or k:
+                        ink(
+                            c,
+                            left + w / 2,
+                            y - self.pitch + 2.9,
+                            cell,
+                            self.size,
+                            font,
+                            "center",
+                        )
+                    else:
+                        ink(c, left + 3, y - self.pitch + 2.9, cell, self.size, font)
+                    if stringWidth(cell, font, self.size) > w - 3:
+                        raise ValueError(f"Aerodrome chart box overflows: {cell!r}")
+                    left += w
+            y -= self.pitch
+        c.restoreState()
+
+
+def _obstacles(g):
+    ends = g["ends"]
+    elevation = min(e["elevation_ft"] for e in ends)
+    return elevation, [
+        s
+        for s in g.get("structures", [])
+        if s.get("built_stock")
+        and s["kind"] in ("tower", "mast")
+        and s["top_ft"] >= elevation + 50
+    ]
+
+
+def _notes_inset(g):
+    elevation, obstacles = _obstacles(g)
+    rows = [
+        (("BEARINGS ARE GRID",), "title"),
+        (("ELEVATIONS AND HEIGHTS ARE IN FEET",), "title"),
+    ]
+    if obstacles:
+        top = max(o["top_ft"] for o in obstacles)
+        rows += [
+            (("ELEVATIONS IN FEET AMSL", feet(top)), "body"),
+            (("HEIGHTS IN FEET ABOVE AD", f"({feet(top - elevation)})"), "body"),
+        ]
+    return Inset((112, 30), rows)
+
+
+def _surface_inset(g):
+    rows = [(("RWY/APRON", "SURFACE", "DIMENSIONS"), "head")]
+    for r in sorted(g["runways"], key=lambda r: r["pair"]):
+        rows.append(
+            (
+                (
+                    f"RWY {r['pair']}",
+                    r["surface"],
+                    f"{round(r['length_m'])} x {round(r['width_m'])} m",
+                ),
+                "body",
+            )
+        )
+    if g.get("surfaces"):
+        rows.append((("APRON", "Paved", "-"), "body"))
+    return Inset((48, 40, 58), rows)
+
+
+def _com_inset(a, g):
+    rows = [(("COM",), "title")]
+    if a.get("unicom_mhz"):
+        rows.append(
+            (("A/G", com(a["unicom_mhz"]), f"{a['name'].upper()} RADIO"), "body")
+        )
+    else:
+        rows.append((("A/G", "-", "No frequency"), "body"))
+    lights = []
+    for r in sorted(g["runways"], key=lambda r: r["pair"]):
+        for e in sorted(r["ends"], key=lambda e: e["ident"]):
+            text = _end_lighting(r, e).replace("  ", ", ")
+            text = re.sub(r"\(angle ([\d.]+°)\)", r"\1", text)
+            lights.append(((f"RWY {e['ident']}", text, ""), "body"))
+    if lights:
+        rows.append((("LIGHTING",), "title"))
+        rows.extend(lights)
+    # Lighting text spans the last two columns.
+    return Inset((36, 52, 104), rows)
+
+
+def _draw_com(c, inset, x, top):
+    """COM rows in three columns, lighting rows with a wide second cell."""
+    c.saveState()
+    c.setFillGray(1)
+    c.setStrokeGray(0)
+    c.setLineWidth(0.6)
+    c.rect(x, top - inset.height, inset.width, inset.height, fill=1, stroke=1)
+    y = top
+    section = None
+    for cells, style in inset.rows:
+        c.setLineWidth(0.35)
+        c.line(x, y, x + inset.width, y)
+        base = y - inset.pitch + 2.9
+        if style == "title":
+            section = cells[0]
+            c.setFillGray(0.9)
+            c.rect(x, y - inset.pitch, inset.width, inset.pitch, fill=1, stroke=0)
+            ink(c, x + 3, base, cells[0], inset.size, BOLD)
+        else:
+            w0, w1, w2 = inset.widths
+            ink(c, x + 3, base, cells[0], inset.size, REGULAR)
+            c.line(x + w0, y, x + w0, y - inset.pitch)
+            if section == "COM":
+                ink(c, x + w0 + 3, base, cells[1], inset.size, BOLD)
+                c.line(x + w0 + w1, y, x + w0 + w1, y - inset.pitch)
+                ink(c, x + w0 + w1 + 3, base, cells[2], inset.size, REGULAR)
+            else:
+                text = cells[1]
+                size = inset.size
+                while stringWidth(text, REGULAR, size) > w1 + w2 - 5 and size > 4.6:
+                    size -= 0.1
+                ink(c, x + w0 + 3, base, text, size, REGULAR)
+        y -= inset.pitch
+    c.restoreState()
+
+
+def _north_arrow(c, x, y):
+    c.saveState()
+    c.setFillGray(0)
+    c.setStrokeGray(0)
+    c.setLineWidth(0.8)
+    c.line(x, y, x, y + 22)
+    p = c.beginPath()
+    p.moveTo(x, y + 30)
+    p.lineTo(x - 3.6, y + 18)
+    p.lineTo(x, y + 21)
+    p.lineTo(x + 3.6, y + 18)
+    p.close()
+    c.drawPath(p, fill=1, stroke=0)
+    ink(c, x, y - 7.5, "N", 7.5, BOLD, "center", color="#000000")
+    ink(c, x, y - 14, "GRID", 5.4, REGULAR, "center", color="#000000")
+    c.restoreState()
+
+
+def draw_aerodrome_chart(c, a, g):
+    """The whole-page aerodrome plan with its information boxes."""
+    notes, surface, comms = _notes_inset(g), _surface_inset(g), _com_inset(a, g)
+    gap = 4
+    plan = (L, BOTTOM, WIDTH, TOP - BOTTOM)
+    boxes = {
+        "notes": (L + gap, TOP - gap - notes.height, L + gap + notes.width, TOP - gap),
+        "surface": (
+            R - gap - surface.width,
+            TOP - gap - surface.height,
+            R - gap,
+            TOP - gap,
+        ),
+        "com": (
+            R - gap - comms.width,
+            BOTTOM + gap,
+            R - gap,
+            BOTTOM + gap + comms.height,
+        ),
+        "scale": (L + gap, BOTTOM + gap, L + gap + 118, BOTTOM + gap + 24),
+        "north": (L + gap, BOTTOM + gap + 28, L + gap + 22, BOTTOM + gap + 72),
+    }
+    scale = draw_ground(c, plan, a, g, insets=list(boxes.values()))
+    notes.draw(c, boxes["notes"][0], boxes["notes"][3])
+    surface.draw(c, boxes["surface"][0], boxes["surface"][3])
+    _draw_com(c, comms, boxes["com"][0], boxes["com"][3])
+    if scale:
+        _scale_bars(c, L + gap + 4, BOTTOM + gap + 4, 110, scale)
+    _north_arrow(c, L + gap + 11, BOTTOM + gap + 44)
+    c.setStrokeGray(0)
+    c.setLineWidth(0.75)
+    c.rect(*plan)
+
+
 def draw_airport_page(c, a, g, index, page, chunk):
     c.saveState()
-    first = chunk["first"]
-    header(c, a, index, "", layout="airport")
-    if first:
+    kind = chunk["kind"]
+    if kind == "chart":
+        header(c, a, index, "", layout="airport")
+        draw_aerodrome_chart(c, a, g)
+        footer(c, page)
+        c.restoreState()
+        return
+    header(c, a, index, "AERODROME DATA", layout="data")
+    y = TOP
+    if kind == "data":
         y = _radio_band(c, a, TOP)
-        h = chunk["plan_h"]
-        draw_ground(c, (L, y - h, WIDTH, h), a, g)
-        c.setStrokeGray(0.16)
-        c.setLineWidth(0.75)
-        c.rect(L, y - h, WIDTH, h)
-        y = chunk["rw"].draw(c, L, y - h)
+        y = chunk["rw"].draw(c, L, y - 2)
         left = chunk["takeoff"].draw(c, L, y)
         split = sum(chunk["takeoff"].widths)
         right = chunk["alternate"].draw(c, L + split, y)
@@ -501,23 +696,13 @@ def draw_airport_page(c, a, g, index, page, chunk):
                 right -= 9
             right -= 5
         y = min(left, right)
-        if chunk["continuation"]:
-            ink(
-                c,
-                R - 2,
-                y - 8,
-                f"{CONTINUATION} ON {index}A",
-                6.4,
-                BOLD,
-                "right",
-            )
-            y -= 10
-    else:
-        y = TOP
     if chunk["blocks"]:
         y = _band(c, L, y, WIDTH, CONTINUATION)
         for block in chunk["blocks"]:
             y = block.draw(c, y)
+    if kind == "data" and chunk["continuation"]:
+        ink(c, R - 2, y - 8, f"{CONTINUATION} CONTINUED OVERLEAF", 6.4, BOLD, "right")
+        y -= 10
     if y < BOTTOM - 1:
         raise ValueError(f"Airport briefing overflows at {a['name']}, {index}: {y:.1f}")
     footer(c, page)

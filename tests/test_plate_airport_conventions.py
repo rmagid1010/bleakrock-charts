@@ -252,7 +252,7 @@ def test_alternate_minimums_use_ceiling_vis(tmp_path):
         alternate_visibility_sm=2.5,
     )
     with render_airport(tmp_path / "a.pdf", airport(), ground(), [app]) as doc:
-        text = doc[0].get_text()
+        text = doc[1].get_text()
     assert "1000 ft / 4000 m" in text and "′" not in text
 
 
@@ -270,19 +270,17 @@ def test_runway_information_pairs_both_ends_in_one_row():
     assert not any("×" in cell for row in table.rows for cell in row)
 
 
-def test_threshold_elevations_have_leaders_to_their_own_threshold(
-    tmp_path, monkeypatch
-):
+def test_threshold_callouts_have_leaders_to_their_own_threshold(tmp_path, monkeypatch):
     placed = []
-    original = diagram._pick_label
+    original = diagram._callout
 
-    def spy(c, text, anchor, layout, *args, **kwargs):
-        ok = original(c, text, anchor, layout, *args, **kwargs)
-        if text.startswith("THR "):
+    def spy(c, lines, anchor, layout, *args, **kwargs):
+        ok = original(c, lines, anchor, layout, *args, **kwargs)
+        if lines[0][0][0] == "Rwy ":
             placed.append((ok, anchor, layout.labels[-1], layout.leaders[-1]))
         return ok
 
-    monkeypatch.setattr(diagram, "_pick_label", spy)
+    monkeypatch.setattr(diagram, "_callout", spy)
     g = crossing_field()
     render_airport(tmp_path / "a.pdf", airport() | {"name": "Oakden"}, g).close()
     assert len(placed) == 4
@@ -293,19 +291,23 @@ def test_threshold_elevations_have_leaders_to_their_own_threshold(
         assert box.distance(Point(finish)) < 0.1
 
 
-def test_grid_scale_obstacle_and_badges(tmp_path):
+def test_aerodrome_chart_follows_the_uk_aip(tmp_path):
     with render_airport(tmp_path / "a.pdf", airport(), crossing_field()) as doc:
-        text = doc[0].get_text()
-    assert "0 km" in text and "E 0 km" not in text and "N 0 km" not in text
-    assert "Feet" in text and "Metres" in text and " m / " not in text
-    assert "5126" in text and "′" not in text
-
-
-@pytest.mark.parametrize(
-    ("course", "angle"), [(0, 0), (180, 0), (90, 90), (270, 90), (130, 50), (45, -45)]
-)
-def test_runway_badges_turn_with_the_runway(course, angle):
-    assert diagram.badge_angle(course) == pytest.approx(angle)
+        chart, data = doc[0].get_text(), doc[1].get_text()
+    flat = " ".join(chart.split())
+    # A whole-page plan with its information boxes; the tables move overleaf.
+    assert (
+        "BEARINGS ARE GRID" in chart and "ELEVATIONS AND HEIGHTS ARE IN FEET" in chart
+    )
+    assert "RWY/APRON" in chart and "1212 x 30 m" in chart
+    assert "COM" in chart and "LIGHTING" in chart and "122.800" in chart
+    assert "Rwy 08 Thr Elev 4990" in flat and "Rwy 33 Thr Elev 4994" in flat
+    assert "1212m x 30m" in chart and "1000m x 25m" in chart
+    assert "TAKE-OFF MINIMA" not in chart and "TAKE-OFF MINIMA" in data
+    assert "AERODROME DATA" in data and "RUNWAY CHARACTERISTICS" in data
+    assert "Feet" in chart and "Metres" in chart and " m / " not in chart
+    assert "5126 (146)" in chart and "′" not in chart
+    assert " km" not in chart  # no edge grid
 
 
 def test_scale_bars_use_round_graduations():

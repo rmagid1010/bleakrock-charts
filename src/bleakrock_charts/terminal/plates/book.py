@@ -281,7 +281,13 @@ def build_book(file, data, ground, terrain, apps, deps):
             c.bookmarkPage(key)
             c.addOutlineEntry(
                 chart_reference(a["ident"], idx)
-                + (" " + CONTINUATION.capitalize() if ix else " Aerodrome chart"),
+                + (
+                    " Aerodrome chart"
+                    if ix == 0
+                    else " Aerodrome data"
+                    if ix == 1
+                    else " " + CONTINUATION.capitalize()
+                ),
                 key,
                 1,
             )

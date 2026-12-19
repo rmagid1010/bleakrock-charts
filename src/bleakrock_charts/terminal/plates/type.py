@@ -171,6 +171,7 @@ def chart_reference(ident, index):
 
 CHART_TITLES = {
     "airport": "AERODROME CHART - ICAO",
+    "data": "AERODROME DATA",
     "approach": "INSTRUMENT APPROACH CHART - ICAO",
     "departure": "STANDARD DEPARTURE CHART - INSTRUMENT (SID) - ICAO",
 }
@@ -245,7 +246,7 @@ def header(c, a, index, title, edition=None, layout="approach"):
     ink(c, L, 570.5, f"AD ELEV {elev} FT", 5.6, REGULAR)
     location = a["name"].upper()
     ink(c, R, 584.5, location, fit(location, BOLD, 12, 140), BOLD, "right")
-    if layout == "airport":
+    if layout in ("airport", "data"):
         under = f"{ident}   {grid_position(a['x'], a['z'])}"
         size = 7.5
         font = BOLD
